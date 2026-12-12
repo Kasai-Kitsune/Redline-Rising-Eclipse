@@ -44,6 +44,7 @@
             background: #060000; border: 1px solid #f00;
             padding: 24px; min-width: 220px;
             display: flex; flex-direction: column; gap: 10px;
+            max-height: 92vh; overflow-y: auto;
         }
         .menu-title { color: #f00; font-size: 13px; font-weight: bold; letter-spacing: 3px; margin-bottom: 4px; }
         .menu-divider { border-top: 1px solid #400; margin: 2px 0; }
@@ -54,6 +55,15 @@
         }
         .mapBtn.active { background: #c00; color: #000; border-color: #f00; }
         .mapBtn:active { background: #500; }
+        .optBtn {
+            background: #0a0000; border: 1px solid #500; color: #a00;
+            padding: 6px 12px; font-family: 'Courier New', monospace; font-size: 11px;
+            cursor: pointer; text-align: left; letter-spacing: 1px;
+        }
+        .optBtn.active { background: #300; color: #ff4444; border-color: #f00; }
+        .optBtn.on { background: #003333; color: #00ffff; border-color: #00ffff; }
+        .score-line { margin-top: 6px; color: #ffbb33; letter-spacing: 1px; }
+        .director-line { margin-top: 3px; color: #00ffff; font-size: 10px; letter-spacing: 1px; display: none; }
         #menuClose {
             background: transparent; border: 1px solid #400; color: #600;
             padding: 7px; font-family: 'Courier New', monospace; font-size: 12px;
@@ -69,11 +79,21 @@
         <button class="mapBtn active" data-map="0">WAREHOUSE</button>
         <button class="mapBtn" data-map="1">CROSSROADS</button>
         <button class="mapBtn" data-map="2">BUNKER</button>
-        <div class="menu-divider"></div>
         <button class="mapBtn" data-map="random">RANDOM</button>
-        <button id="menuClose">[ CLOSE ]</button>
+        <div class="menu-divider"></div>
+        <div class="menu-title">▸ THREAT LEVEL</div>
+        <button class="optBtn diffBtn" data-diff="easy">EASY · STOCK RESPONSE</button>
+        <button class="optBtn diffBtn active" data-diff="normal">NORMAL · CURRENT BUILD</button>
+        <button class="optBtn diffBtn" data-diff="masochist">MASOCHIST · NIGHTMARE RULES</button>
+        <div class="menu-divider"></div>
+        <div class="menu-title">▸ SQUAD DOCTRINE</div>
+        <button class="optBtn modeBtn active" data-mode="classic">CLASSIC · SOFT ROLES</button>
+        <button class="optBtn modeBtn" data-mode="strike">STRIKE TEAM · HARD ROLES</button>
+        <div class="menu-divider"></div>
+        <button class="optBtn" id="directorToggle">EXPERIMENTAL · DIRECTOR: OFF</button>
         <div class="menu-divider"></div>
         <div class="menu-hint">DESKTOP: WASD MOVE · ARROWS / LMB FIRE<br>R = RESET · M / ESC = MENU</div>
+        <button id="menuClose">[ CLOSE ]</button>
     </div>
 </div>
 <div id="game-container">
@@ -82,8 +102,10 @@
         <div class="health-bar"><div id="player-hp" style="width: 100%;"></div></div>
         AMMO: <span id="ammo-val">15</span>
         <div class="ammo-bar"><div id="player-ammo" style="width: 100%;"></div></div>
+        <div class="score-line">SCORE: <span id="score-val">0</span> · CHAIN: <span id="chain-val">x1.0</span> · BEST: <span id="best-val">0</span><span id="reserve-val"></span></div>
+        <div class="director-line" id="director-line">DIRECTOR PRESSURE: <span id="director-val">0</span>%</div>
         SQUAD_INTEL: <span id="intel-text">SCANNING</span><br>
-        SECTOR: <span id="map-name">WAREHOUSE</span>
+        SECTOR: <span id="map-name">WAREHOUSE</span><span id="doctrine-val"></span>
     </div>
     <canvas id="gameCanvas"></canvas>
 </div>
@@ -133,6 +155,83 @@ const AMMO_RECHARGE_DELAY = 0.5;          // seconds after last shot before rech
 const AMMO_RECHARGE_RATE = MAX_AMMO / 1.5; // 0 -> full in 1.5s after delay (= 10/sec)
 const DYING_DURATION = 1.2;               // real-time seconds of slow-mo before wash
 const DYING_SLOW_FACTOR = 0.3;            // simulation speed during slow-mo
+
+// ----- Threat levels -----
+// NORMAL reproduces the original build. EASY is slower and softer.
+// MASOCHIST borrows the old id rules: fast monsters, fast bullets, a smaller
+// health pool, and a finite respawn pool (Doom Nightmare) so a run can end.
+const DIFFICULTIES = {
+    easy: {
+        key: 'easy', label: 'EASY',
+        playerHp: 140,
+        enemySpeed: 88,
+        enemyBulletSpeed: 400,
+        enemyDamage: 14,
+        fireCooldown: 1.9, fireJitter: 0.6,
+        sightRange: 380,
+        engageBase: 170, engagePerId: 12,
+        ammoRegen: 1.25,
+        respawns: 0,
+        scoreMul: 0.6,
+        par: 100
+    },
+    normal: {
+        key: 'normal', label: 'NORMAL',
+        playerHp: 100,
+        enemySpeed: ENEMY_SPEED,
+        enemyBulletSpeed: BULLET_SPEED,
+        enemyDamage: 20,
+        fireCooldown: ENEMY_FIRE_COOLDOWN, fireJitter: 0.5,
+        sightRange: 450,
+        engageBase: 140, engagePerId: 10,
+        ammoRegen: 1,
+        respawns: 0,
+        scoreMul: 1,
+        par: 90
+    },
+    masochist: {
+        key: 'masochist', label: 'MASOCHIST',
+        playerHp: 60,
+        enemySpeed: 135,
+        enemyBulletSpeed: 660,
+        enemyDamage: 25,
+        fireCooldown: 0.8, fireJitter: 0.25,
+        sightRange: 600,
+        engageBase: 110, engagePerId: 8,
+        ammoRegen: 0.55,
+        respawns: 6,
+        scoreMul: 3,
+        par: 130
+    }
+};
+
+// ----- Strike team roles -----
+// CLASSIC uses none of these. STRIKE TEAM gives each spawn a fixed job.
+const ROLES = {
+    breacher: {
+        key: 'breacher', label: 'BREACHER', color: '#ff6a00',
+        speedMul: 1.3, sightMul: 0.95,
+        engageBase: 95, flankArc: 0.5,
+        cooldownMul: 0.8, damageMul: 0.8,
+        maxHp: 160, armor: 0.2,
+        minRange: 0, requiresContact: false, holdsAngle: false
+    },
+    flanker: {
+        key: 'flanker', label: 'FLANKER', color: '#ff00ff',
+        speedMul: 1.12, sightMul: 1,
+        engageBase: 205, flankArc: 1.7,
+        cooldownMul: 1.1, damageMul: 1,
+        minRange: 0, requiresContact: true, holdsAngle: false
+    },
+    overwatch: {
+        key: 'overwatch', label: 'OVERWATCH', color: '#00ffff',
+        speedMul: 0.85, sightMul: 1.4,
+        engageBase: 330, flankArc: 0.9,
+        cooldownMul: 1.4, damageMul: 1.5, bulletSpeedMul: 1.6,
+        minRange: 250, requiresContact: false, holdsAngle: true
+    }
+};
+const ROLE_ORDER = ['breacher', 'flanker', 'overwatch'];
 
 // ----- Maps -----
 const MAPS = [
@@ -398,6 +497,22 @@ let crackSets = [[], [], []];
 let bloodDrips = [];
 let deathProgress = 0;
 let audioCtx = null;
+let simClock = 0;
+
+// ----- Run state: threat level, doctrine, score -----
+let difficulty = 'normal';
+let gameMode = 'classic';
+let directorOn = false;
+let score = null;
+let bestScore = 0;
+let combo = 0;
+let comboTimer = 0;
+let scorePopups = [];
+let runStats = null;
+let pendingRespawns = [];
+let reserveLeft = 0;
+let toast = null;
+let director = { pressure: 0.35, cueTimer: 8000 };
 
 // ----- Polish state -----
 let muzzleFlashes = [];
@@ -417,11 +532,14 @@ let touchFire = { x: 0, y: 0 };
 function initGame() {
     if (mapMode === 'random') currentMapIdx = Math.floor(Math.random() * MAPS.length);
     const map = MAPS[currentMapIdx];
+    const diff = DIFFICULTIES[difficulty];
     document.getElementById('map-name').innerText = map.name;
+    document.getElementById('doctrine-val').innerText =
+        ' · ' + diff.label + ' · ' + (gameMode === 'strike' ? 'STRIKE TEAM' : 'CLASSIC');
 
     const sp = map.playerSpawn;
     player = {
-        x: sp.x, y: sp.y, r: 12, hp: 100,
+        x: sp.x, y: sp.y, r: 12, hp: diff.playerHp, maxHp: diff.playerHp,
         vx: 0, vy: 0, prevX: sp.x, prevY: sp.y,
         ammo: MAX_AMMO,
         ammoRechargeDelay: 0
@@ -449,6 +567,27 @@ function initGame() {
     shakeMag = 0;
     shakeTime = 0;
     spawnSquad();
+
+    // Run state
+    bestScore = loadBestScore();
+    score = { total: 0, awards: [], finalized: false };
+    runStats = {
+        startTime: 0, kills: 0, shots: 0, hits: 0, damage: 0,
+        missStreak: 0, firstBlood: false, lastKillAt: -Infinity,
+        lastDamageAt: -Infinity, lastContact: 0, closestEnemy: Infinity,
+        multiCount: 0, multiAt: -Infinity, gotMulti2: false, gotMulti3: false
+    };
+    combo = 0;
+    comboTimer = 0;
+    scorePopups = [];
+    pendingRespawns = [];
+    reserveLeft = diff.respawns;
+    director = { pressure: 0.35, cueTimer: 8000 };
+    toast = null;
+    simClock = 0;
+
+    if (difficulty === 'masochist') announce('MASOCHIST · THEY COME BACK', '#ff2020');
+    else if (gameMode === 'strike') announce('STRIKE TEAM · ROLES ACTIVE', '#00ffff');
 }
 
 // ----- Crack generation -----
@@ -704,13 +843,36 @@ function lineLine(x1, y1, x2, y2, x3, y3, x4, y4) {
 
 // ----- Stalker class (independent AI) -----
 class Stalker {
-    constructor(x, y, id) {
+    constructor(x, y, id, isRespawn = false) {
         this.id = id;
         this.x = x;
         this.y = y;
         this.r = 12;
-        this.hp = 100;
-        this.speed = ENEMY_SPEED;
+        this.isRespawn = isRespawn;
+
+        const diff = DIFFICULTIES[difficulty];
+        this.role = (gameMode === 'strike') ? ROLE_ORDER[id % ROLE_ORDER.length] : null;
+        const role = this.role ? ROLES[this.role] : null;
+        this.maxHp = role && role.maxHp ? role.maxHp : 100;
+        this.hp = this.maxHp;
+        this.armor = role ? (role.armor || 0) : 0;
+        this.speed = diff.enemySpeed * (role ? role.speedMul : 1);
+        this.sightRange = diff.sightRange * (role ? role.sightMul : 1);
+        this.fireBase = diff.fireCooldown * (role ? role.cooldownMul : 1);
+        this.fireJitter = diff.fireJitter;
+        this.bulletSpeed = diff.enemyBulletSpeed * (role ? (role.bulletSpeedMul || 1) : 1);
+        this.damage = diff.enemyDamage * (role ? role.damageMul : 1);
+        this.flankArc = role ? role.flankArc : 1.2;
+        this.engageBase = role ? role.engageBase : diff.engageBase + id * diff.engagePerId;
+        this.holdAngle = !!(role && role.holdsAngle);
+        this.minRange = role ? role.minRange : 0;
+        this.requiresContact = !!(role && role.requiresContact);
+        this.roleLabel = role ? role.label : '';
+        this.roleColor = role ? role.color : '#ff0000';
+        this.holdTimer = 0;
+        this.flankFixTimer = 0;
+        this.flankFixedPoint = null;
+        this.forceFlankCorrection = false;
         this.shootCooldown = 0;
         this.broadcastTimer = 0;
         this.deathAlertTimer = 0;
@@ -959,6 +1121,85 @@ class Stalker {
         return {x: ax, y: ay};
     }
 
+    directorMul(kind) {
+        if (!directorOn) return 1;
+        const p = director.pressure;
+        if (kind === 'cooldown') return 1 - 0.3 * p;
+        if (kind === 'speed')    return 1 + 0.15 * p;
+        if (kind === 'engage')   return 1 - 0.18 * p;
+        return 1;
+    }
+
+    breacherHurt() {
+        const b = enemies.find(o => o.role === 'breacher');
+        return !!(b && b.hp > 0 && b.hp < b.maxHp * 0.5);
+    }
+
+    engageDistance() {
+        let d = this.engageBase * this.directorMul('engage');
+        // Strike team: the flanker holds wide until someone has contact.
+        if (this.requiresContact && !this.hasSight &&
+            !enemies.some(o => o !== this && o.hasSight)) {
+            d += 110;
+        }
+        if (this.role === 'flanker' && this.breacherHurt()) d -= 80;
+        return d;
+    }
+
+    flankPointIllegal(fx, fy, px, py) {
+        if (isPositionInvalid({x: fx, y: fy})) return true;
+        if (!hasLoSWorld(this.x, this.y, fx, fy, currentMapIdx)) return true;
+        const myD = Math.hypot(px - this.x, py - this.y);
+        if (myD > 0.001 && myD < 220) {
+            const ux = (this.x - px) / myD, uy = (this.y - py) / myD;
+            const fd = Math.hypot(fx - px, fy - py) || 1;
+            const dot = ux * (fx - px) / fd + uy * (fy - py) / fd;
+            if (dot < 0.15) return true;   // the walk would pass through the player
+        }
+        return false;
+    }
+
+    correctFlank(px, py, side, radius) {
+        const baseAngle = Math.atan2(py - this.y, px - this.x);
+        for (let step = 1; step <= 8; step++) {
+            for (const dir of [1, -1]) {
+                const a = baseAngle + side * this.flankArc + dir * step * 0.2;
+                const fx = px + Math.cos(a) * radius;
+                const fy = py + Math.sin(a) * radius;
+                if (this.flankPointIllegal(fx, fy, px, py)) continue;
+                if (findPath(this.x, this.y, fx, fy, currentMapIdx) === null) continue;
+                return {x: fx, y: fy};
+            }
+        }
+        return null;
+    }
+
+    orbitPoint(px, py) {
+        const dx = this.x - px, dy = this.y - py;
+        const radius = Math.max(100, Math.hypot(dx, dy));
+        const start = Math.atan2(dy, dx);
+        for (const dir of [1, -1]) {
+            const a = start + dir * 0.55;
+            const p = {x: px + Math.cos(a) * radius, y: py + Math.sin(a) * radius};
+            if (isPositionInvalid(p)) continue;
+            if (!hasLoSWorld(p.x, p.y, px, py, currentMapIdx)) continue;
+            return p;
+        }
+        return null;
+    }
+
+    freeStepPoint(px, py) {
+        const curD = Math.hypot(this.x - px, this.y - py);
+        for (let i = 0; i < 8; i++) {
+            const a = i * Math.PI / 4;
+            const x = this.x + Math.cos(a) * 36;
+            const y = this.y + Math.sin(a) * 36;
+            if (Math.hypot(x - px, y - py) < Math.max(36, curD - 6)) continue;
+            if (!checkWallCollision(this, x, y)) return {x, y};
+        }
+        return null;
+    }
+
     update(dt, now) {
         this.clearZones = this.clearZones.filter(z => now - z.time < CLEAR_ZONE_LIFETIME);
 
@@ -966,7 +1207,7 @@ class Stalker {
 
         const realPlayerPos = {x: player.x, y: player.y};
         const realPlayerVel = {x: player.vx, y: player.vy};
-        const canSee = hasLoS(this, player) && Math.hypot(player.x - this.x, player.y - this.y) < 450;
+        const canSee = hasLoS(this, player) && Math.hypot(player.x - this.x, player.y - this.y) < this.sightRange;
         this.hasSight = canSee;
         if (canSee) {
             this.knownPos = {x: realPlayerPos.x, y: realPlayerPos.y};
@@ -1069,11 +1310,13 @@ class Stalker {
 
                     const baseAngle = Math.atan2(predictedY - this.y, predictedX - this.x);
                     const randomOffset = (Math.random() - 0.5) * 0.8;
-                    const distance = 140 + this.id * 10;
+                    const distance = this.engageDistance();
 
                     this.flankCheckTimer -= dt;
+                    if (this.flankFixTimer > 0) this.flankFixTimer -= dt;
+
                     const computeFlank = (side) => {
-                        const a = baseAngle + side * 1.2 + randomOffset;
+                        const a = baseAngle + side * this.flankArc + randomOffset;
                         return {
                             x: predictedX + Math.cos(a) * distance,
                             y: predictedY + Math.sin(a) * distance
@@ -1082,7 +1325,7 @@ class Stalker {
                     let flank = computeFlank(this.flankSide);
                     const flankInvalid = isPositionInvalid(flank) ||
                         !hasLoSWorld(this.x, this.y, flank.x, flank.y, currentMapIdx);
-                    if (flankInvalid && this.flankCheckTimer <= 0) {
+                    if (flankInvalid && this.flankCheckTimer <= 0 && this.flankFixTimer <= 0) {
                         const otherFlank = computeFlank(-this.flankSide);
                         const otherOK = !isPositionInvalid(otherFlank) &&
                             hasLoSWorld(this.x, this.y, otherFlank.x, otherFlank.y, currentMapIdx);
@@ -1092,26 +1335,99 @@ class Stalker {
                         }
                         this.flankCheckTimer = 0.6;
                     }
-                    moveTargetX = flank.x;
-                    moveTargetY = flank.y;
+
+                    // Correction only. If the wanted point is illegal, or the walk
+                    // to it would pass through the player, adjust the angle. The
+                    // stalker never stops and never abandons the flank.
+                    if (this.holdAngle && canSee) {
+                        const holdDist = Math.hypot(player.x - this.x, player.y - this.y);
+                        if (holdDist >= this.minRange) this.holdTimer = 1.0;
+                    }
+                    if (this.holdTimer > 0) {
+                        this.holdTimer -= dt;
+                        moveTargetX = this.x;
+                        moveTargetY = this.y;
+                    } else {
+                        const needsFix = this.forceFlankCorrection ||
+                            this.flankPointIllegal(flank.x, flank.y, predictedX, predictedY);
+                        this.forceFlankCorrection = false;
+                        if (needsFix) {
+                            if (this.flankFixedPoint && this.flankFixTimer > 0 &&
+                                !this.flankPointIllegal(this.flankFixedPoint.x,
+                                    this.flankFixedPoint.y, predictedX, predictedY)) {
+                                flank = {x: this.flankFixedPoint.x, y: this.flankFixedPoint.y};
+                            } else {
+                                const fixed = this.correctFlank(predictedX, predictedY, this.flankSide, distance);
+                                if (fixed) {
+                                    flank = fixed;
+                                    this.flankFixedPoint = {x: fixed.x, y: fixed.y};
+                                    this.flankFixTimer = 0.7;
+                                } else {
+                                    const orbit = this.orbitPoint(predictedX, predictedY);
+                                    if (orbit) {
+                                        flank = orbit;
+                                        this.flankFixedPoint = {x: orbit.x, y: orbit.y};
+                                        this.flankFixTimer = 0.55;
+                                    } else {
+                                        const stepOut = this.freeStepPoint(predictedX, predictedY);
+                                        if (stepOut) {
+                                            flank = stepOut;
+                                            this.flankFixedPoint = {x: stepOut.x, y: stepOut.y};
+                                            this.flankFixTimer = 0.4;
+                                        } else {
+                                            const back = Math.atan2(this.y - predictedY, this.x - predictedX);
+                                            const bx = this.x + Math.cos(back) * 40;
+                                            const by = this.y + Math.sin(back) * 40;
+                                            if (!checkWallCollision(this, bx, by)) flank = {x: bx, y: by};
+                                            this.flankFixTimer = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            this.flankFixedPoint = null;
+                            this.flankFixTimer = 0;
+                        }
+
+                        // Overwatch keeps the range and does not let the player close.
+                        if (this.role === 'overwatch') {
+                            const pd = Math.hypot(this.x - predictedX, this.y - predictedY);
+                            if (pd < this.minRange) {
+                                const a = Math.atan2(this.y - predictedY, this.x - predictedX);
+                                const bx = predictedX + Math.cos(a) * (this.minRange + 40);
+                                const by = predictedY + Math.sin(a) * (this.minRange + 40);
+                                if (!isPositionInvalid({x: bx, y: by})) {
+                                    flank = {x: bx, y: by};
+                                    this.flankFixedPoint = null;
+                                    this.flankFixTimer = 0;
+                                }
+                            }
+                        }
+
+                        moveTargetX = flank.x;
+                        moveTargetY = flank.y;
+                    }
 
                     const shouldShoot = this.shootCooldown <= 0 && canSee;
                     if (shouldShoot) {
-                        const travelTime = Math.hypot(player.x - this.x, player.y - this.y) / BULLET_SPEED;
+                        const travelTime = Math.hypot(player.x - this.x, player.y - this.y) / this.bulletSpeed;
                         const aimX = realPlayerPos.x + realPlayerVel.x * travelTime;
                         const aimY = realPlayerPos.y + realPlayerVel.y * travelTime;
                         const angle = Math.atan2(aimY - this.y, aimX - this.x);
                         bullets.push({
                             x: this.x, y: this.y,
                             prevX: this.x, prevY: this.y,
-                            vx: Math.cos(angle) * BULLET_SPEED,
-                            vy: Math.sin(angle) * BULLET_SPEED,
-                            dmg: 20,
-                            owner: 'enemy'
+                            vx: Math.cos(angle) * this.bulletSpeed,
+                            vy: Math.sin(angle) * this.bulletSpeed,
+                            dmg: this.damage,
+                            owner: 'enemy',
+                            role: this.role
                         });
                         playShot(false);
                         addMuzzleFlash(this.x, this.y, angle, false);
-                        this.shootCooldown = ENEMY_FIRE_COOLDOWN + Math.random() * 0.5;
+                        const cover = (this.role === 'overwatch' && this.breacherHurt()) ? 0.7 : 1;
+                        this.shootCooldown = (this.fireBase + Math.random() * this.fireJitter) *
+                            this.directorMul('cooldown') * cover;
                     }
                 }
                 break;
@@ -1132,7 +1448,8 @@ class Stalker {
         const angle = Math.atan2(ty - this.y, tx - this.x);
         const dist = Math.hypot(tx - this.x, ty - this.y);
         if (dist < 1) return;
-        const step = Math.min(dist, this.speed * dt);
+        const speed = this.speed * this.directorMul('speed');
+        const step = Math.min(dist, speed * dt);
         const nx = this.x + Math.cos(angle) * step;
         const ny = this.y + Math.sin(angle) * step;
 
@@ -1188,10 +1505,17 @@ class Stalker {
         this.pathRecalcTimer -= dt;
 
         if (goalChanged || this.pathRecalcTimer <= 0) {
-            this.path          = findPath(this.x, this.y, tx, ty, currentMapIdx) || [];
+            const found = findPath(this.x, this.y, tx, ty, currentMapIdx);
+            this.path          = found || [];
             this.pathTargetIdx = 0;
             this.lastPathGoal  = { x: tx, y: ty };
             this.pathRecalcTimer = (this.state === 'engage') ? 0.4 : 0.8;
+            if (found === null && this.state === 'engage') {
+                // No route to this want. Ask the engage logic for a correction
+                // instead of driving straight at a wall.
+                this.forceFlankCorrection = true;
+                return;
+            }
         }
 
         while (this.pathTargetIdx < this.path.length &&
@@ -1421,8 +1745,13 @@ document.getElementById('resetBtn').addEventListener('click', reset);
 
 // ----- Menu -----
 const menuOverlay = document.getElementById('menuOverlay');
-function openMenu() { menuOverlay.classList.add('open'); }
-function closeMenu() { menuOverlay.classList.remove('open'); }
+function openMenu() {
+    menuOverlay.classList.add('open');
+}
+function closeMenu() {
+    menuOverlay.classList.remove('open');
+    lastTimestamp = performance.now();
+}
 document.getElementById('menuBtn').addEventListener('click', openMenu);
 document.getElementById('menuClose').addEventListener('click', closeMenu);
 menuOverlay.addEventListener('click', e => {
@@ -1445,13 +1774,248 @@ document.querySelectorAll('.mapBtn').forEach(btn => {
     });
 });
 
+// ----- Preferences -----
+function loadPrefs() {
+    try {
+        const raw = localStorage.getItem('rre_prefs');
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p && DIFFICULTIES[p.difficulty]) difficulty = p.difficulty;
+        if (p && (p.gameMode === 'classic' || p.gameMode === 'strike')) gameMode = p.gameMode;
+        directorOn = !!(p && p.directorOn);
+    } catch (e) {}
+}
+function savePrefs() {
+    try {
+        localStorage.setItem('rre_prefs', JSON.stringify({difficulty, gameMode, directorOn}));
+    } catch (e) {}
+}
+function loadBestScore() {
+    try {
+        return parseInt(localStorage.getItem('rre_best_score') || '0', 10) || 0;
+    } catch (e) { return 0; }
+}
+function saveBestScore(v) {
+    try { localStorage.setItem('rre_best_score', String(v)); } catch (e) {}
+}
+
+// ----- Threat level + doctrine buttons -----
+const directorToggle = document.getElementById('directorToggle');
+function refreshDirectorToggle() {
+    directorToggle.classList.toggle('on', directorOn);
+    directorToggle.innerText = 'EXPERIMENTAL · DIRECTOR: ' + (directorOn ? 'ON' : 'OFF');
+}
+function syncMenu() {
+    document.querySelectorAll('.diffBtn').forEach(b => b.classList.toggle('active', b.dataset.diff === difficulty));
+    document.querySelectorAll('.modeBtn').forEach(b => b.classList.toggle('active', b.dataset.mode === gameMode));
+    refreshDirectorToggle();
+}
+document.querySelectorAll('.diffBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        difficulty = btn.dataset.diff;
+        if (!DIFFICULTIES[difficulty]) difficulty = 'normal';
+        syncMenu();
+        savePrefs();
+        closeMenu();
+        reset();
+    });
+});
+document.querySelectorAll('.modeBtn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        gameMode = btn.dataset.mode === 'strike' ? 'strike' : 'classic';
+        syncMenu();
+        savePrefs();
+        closeMenu();
+        reset();
+    });
+});
+directorToggle.addEventListener('click', () => {
+    directorOn = !directorOn;
+    refreshDirectorToggle();
+    savePrefs();
+    announce(directorOn ? 'DIRECTOR: WATCHING' : 'DIRECTOR: OFFLINE', directorOn ? '#00ffff' : '#ff3030');
+});
+loadPrefs();
+syncMenu();
+
+// ----- Scoring -----
+function fmtScore(n) {
+    return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function addScore(base, label, x, y, opts) {
+    opts = opts || {};
+    if (!score || score.finalized) return 0;
+    const diff = DIFFICULTIES[difficulty];
+    const chain = opts.chain === false ? 1 : (1 + Math.max(0, combo - 1) * 0.5);
+    const points = Math.max(1, Math.round(base * diff.scoreMul * chain));
+    score.total += points;
+    if (label) {
+        score.awards.push({label, points});
+        if (!opts.silent) {
+            scorePopups.push({
+                x: (x == null ? player.x : x),
+                y: (y == null ? player.y - 20 : y),
+                text: '+' + fmtScore(points) + ' ' + label,
+                color: opts.color || '#ffd24a',
+                t: opts.life || 1.1,
+                life: opts.life || 1.1
+            });
+        }
+    }
+    return points;
+}
+function registerHit(e, now) {
+    runStats.hits++;
+    if (runStats.missStreak >= 20) {
+        addScore(1, 'MISS MERCHANT', e.x, e.y - 34, {chain: false, color: '#ffffff'});
+    }
+    runStats.missStreak = 0;
+}
+function registerKill(e, now) {
+    runStats.kills++;
+    runStats.lastKillAt = now;
+    if (!runStats.firstBlood) {
+        runStats.firstBlood = true;
+        addScore(50, 'FIRST BLOOD', e.x, e.y - 16, {chain: false, color: '#ff8080'});
+    }
+    combo = Math.min(5, combo + 1);
+    comboTimer = 3.0;
+    addScore(100, 'KILL', e.x, e.y, {color: '#ffd24a'});
+
+    const dToPlayer = Math.hypot(e.x - player.x, e.y - player.y);
+    if (dToPlayer < 45) addScore(150, 'PERSONAL SPACE', e.x, e.y - 14, {chain: false, color: '#ff5050'});
+    else if (dToPlayer < 90) addScore(60, 'POINT BLANK', e.x, e.y - 14, {chain: false});
+    if (dToPlayer > 430) addScore(100, 'LONG SHOT', e.x, e.y - 14, {chain: false, color: '#66ccff'});
+    if (!e.hasSight && e.confidence < 0.35) addScore(150, 'GHOSTED', e.x, e.y - 14, {chain: false, color: '#aaaaff'});
+    if (player.ammo < 1) addScore(100, 'LAST ROUND', e.x, e.y - 14, {chain: false, color: '#ffaa00'});
+    if (player.hp <= 25) addScore(120, 'BARELY ALIVE', e.x, e.y - 14, {chain: false, color: '#ff3030'});
+    if (player.hp >= player.maxHp) addScore(40, 'UNTOUCHED', e.x, e.y - 14, {chain: false, color: '#88ff88'});
+    if (e.broadcastTimer > 0) addScore(120, 'CUT THE FEED', e.x, e.y - 14, {chain: false, color: '#00ffff'});
+    if (e.isRespawn) addScore(100, 'AGAIN?', e.x, e.y - 14, {chain: false, color: '#c080ff'});
+    if (e.armor > 0) addScore(75, 'TANK BUSTER', e.x, e.y - 14, {chain: false, color: '#c0c0c0'});
+
+    if (now - runStats.multiAt < 1500) {
+        runStats.multiCount++;
+        if (runStats.multiCount === 2 && !runStats.gotMulti2) {
+            runStats.gotMulti2 = true;
+            addScore(150, 'DOUBLE TAP', e.x, e.y - 30, {chain: false, color: '#ff8800'});
+        }
+        if (runStats.multiCount >= 3 && !runStats.gotMulti3) {
+            runStats.gotMulti3 = true;
+            addScore(400, 'TRIPLE THREAT', e.x, e.y - 30, {chain: false, color: '#ff2200'});
+        }
+    } else {
+        runStats.multiCount = 1;
+        runStats.gotMulti2 = false;
+        runStats.gotMulti3 = false;
+    }
+    runStats.multiAt = now;
+
+    // Doom Nightmare rules: a kill can come back.
+    if (DIFFICULTIES[difficulty].respawns > 0 && reserveLeft > 0) {
+        reserveLeft--;
+        pendingRespawns.push({
+            at: now + 5000 + Math.random() * 4000,
+            id: e.id,
+            x: e.x, y: e.y,
+            spawn: pickRespawnPoint(e.id)
+        });
+        announce('REINFORCEMENT INBOUND · ' + reserveLeft + ' LEFT', '#ff3030');
+    }
+}
+function pickRespawnPoint(id) {
+    const spawns = MAPS[currentMapIdx].enemySpawns;
+    let sp = spawns[id % spawns.length];
+    if (Math.hypot(sp.x - player.x, sp.y - player.y) < 90) {
+        const alt = spawns.find(s => Math.hypot(s.x - player.x, s.y - player.y) >= 90);
+        if (alt) sp = alt;
+    }
+    return {x: sp.x, y: sp.y};
+}
+function announce(text, color) {
+    toast = {text, color: color || '#ff3030', t: 2.2, life: 2.2};
+}
+function rankFor(total) {
+    if (total >= 4000) return 'S';
+    if (total >= 2500) return 'A';
+    if (total >= 1500) return 'B';
+    if (total >= 700) return 'C';
+    return 'D';
+}
+function awardLine() {
+    if (!score || !score.awards.length) return '';
+    return score.awards.slice(-3).map(a => a.label + ' +' + fmtScore(a.points)).join(' · ');
+}
+function finalizeRun(win, now) {
+    if (!score || score.finalized) return;
+    const elapsed = Math.max(0, (now - runStats.startTime) / 1000);
+    const acc = runStats.shots > 0 ? runStats.hits / runStats.shots : 0;
+    const diff = DIFFICULTIES[difficulty];
+    const silent = {chain: false, silent: true};
+    if (win) {
+        if (runStats.damage === 0) addScore(1000, 'FLAWLESS', null, null, Object.assign({color: '#ffffff'}, silent));
+        if (elapsed <= diff.par) addScore(500, 'SPEED CLEAR', null, null, Object.assign({color: '#66ffcc'}, silent));
+        if (runStats.shots <= Math.max(12, Math.ceil(runStats.kills * 8))) {
+            addScore(400, 'MINIMALIST', null, null, Object.assign({color: '#99ff99'}, silent));
+        }
+        if (acc < 0.25) addScore(25, 'GUNSHY', null, null, Object.assign({color: '#ffaa66'}, silent));
+        if (elapsed > 240) addScore(50, 'OVERTIME', null, null, Object.assign({color: '#cc99ff'}, silent));
+        if (runStats.closestEnemy > 60) addScore(300, 'SOCIAL DISTANCE', null, null, Object.assign({color: '#66ccff'}, silent));
+    } else if (score.total === 0) {
+        addScore(10, 'PARTICIPATION AWARD', null, null, Object.assign({color: '#ffffff'}, silent));
+    }
+    score.finalized = true;
+    if (score.total > bestScore) {
+        bestScore = score.total;
+        saveBestScore(bestScore);
+    }
+}
+
+// ----- Director (experimental) -----
+function updateDirector(dt, now) {
+    if (!directorOn || !runStats) return;
+    const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp) / player.maxHp : 1;
+    const acc = runStats.shots > 0 ? runStats.hits / runStats.shots : 0;
+    let target = 0.35;
+    if (now - runStats.lastDamageAt > 12000) target += 0.2;
+    if (hpRatio > 0.8) target += 0.15;
+    if (now - runStats.lastKillAt > 15000) target += 0.15;
+    if (now - runStats.lastContact > 15000) target += 0.1;
+    if (acc < 0.25 && runStats.shots > 20) target -= 0.1;
+    target = Math.max(0.1, Math.min(1, target));
+    director.pressure += (target - director.pressure) * Math.min(1, dt * 0.6);
+
+    director.cueTimer -= dt * 1000;
+    if (director.cueTimer <= 0) {
+        director.cueTimer = 9000 + Math.random() * 6000;
+        if (now - runStats.lastContact > 12000 && director.pressure > 0.45) {
+            const a = Math.random() * Math.PI * 2;
+            const r = 90 + Math.random() * 130;
+            const nx = Math.max(20, Math.min(canvas.width - 20, player.x + Math.cos(a) * r));
+            const ny = Math.max(20, Math.min(canvas.height - 20, player.y + Math.sin(a) * r));
+            enemies.forEach(e => {
+                if (e.confidence < 0.35) {
+                    e.knownPos = {x: nx, y: ny};
+                    e.knownVel = {x: 0, y: 0};
+                    e.lastSightTime = now - 3900;
+                    e.confidence = 0.35;
+                }
+            });
+            announce('DIRECTOR: THEY HEARD SOMETHING', '#00ffff');
+        }
+    }
+}
+
 // ----- Main loop -----
 let lastTimestamp = performance.now();
 
 function loop(timestamp) {
-    const rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    let rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
-    const now = performance.now();
+    const menuOpen = menuOverlay.classList.contains('open');
+    if (menuOpen) rawDt = 0;                 // full stop: no sim, no timers
+    simClock += rawDt * 1000;
+    const now = simClock;
 
     // Detect transition into dying state (player just hit 0 HP)
     if (player.hp <= 0 && !dying && !deathInitiated) {
@@ -1460,6 +2024,7 @@ function loop(timestamp) {
         playDeathGlitch();
         addShake(10, 0.4);
         deathInitiated = true;
+        finalizeRun(false, now);
     }
 
     // Simulation timestep: slowed during dying, frozen after death wash starts
@@ -1491,9 +2056,35 @@ function loop(timestamp) {
     // Resolve desktop + touch inputs every frame.
     computeInputs();
 
-    // Only run game logic while there is sim time and enemies remain.
-    if (simDt > 0 && enemies.length > 0) {
+    // Only run game logic while there is sim time and enemies or reserves remain.
+    if (simDt > 0 && (enemies.length > 0 || pendingRespawns.length > 0)) {
         const playerCanAct = !dying && player.hp > 0;
+
+        // Pending Nightmare reinforcements.
+        for (let i = pendingRespawns.length - 1; i >= 0; i--) {
+            if (now < pendingRespawns[i].at) continue;
+            const rp = pendingRespawns[i];
+            pendingRespawns.splice(i, 1);
+            const e = new Stalker(rp.spawn.x, rp.spawn.y, rp.id, true);
+            e.knownPos = {x: rp.x, y: rp.y};
+            e.knownVel = {x: 0, y: 0};
+            e.lastSightTime = now - 4200;
+            e.confidence = 0.3;
+            e.state = 'search';
+            enemies.push(e);
+            announce('REINFORCEMENTS', '#ff3030');
+        }
+
+        if (comboTimer > 0) {
+            comboTimer -= simDt;
+            if (comboTimer <= 0) combo = 0;
+        }
+        updateDirector(simDt, now);
+        enemies.forEach(e => {
+            const d = Math.hypot(e.x - player.x, e.y - player.y);
+            if (d < runStats.closestEnemy) runStats.closestEnemy = d;
+            if (e.hasSight) runStats.lastContact = now;
+        });
 
         // Player movement (gated by playerCanAct)
         if (playerCanAct) {
@@ -1522,7 +2113,8 @@ function loop(timestamp) {
         if (player.ammoRechargeDelay > 0) {
             player.ammoRechargeDelay -= simDt;
         } else if (player.ammo < MAX_AMMO) {
-            player.ammo = Math.min(MAX_AMMO, player.ammo + AMMO_RECHARGE_RATE * simDt);
+            player.ammo = Math.min(MAX_AMMO, player.ammo +
+                AMMO_RECHARGE_RATE * DIFFICULTIES[difficulty].ammoRegen * simDt);
         }
 
         // Player shooting (gated by playerCanAct + ammo)
@@ -1544,6 +2136,8 @@ function loop(timestamp) {
             player.ammo -= 1;
             player.ammoRechargeDelay = AMMO_RECHARGE_DELAY;
             playerShootTimer = PLAYER_FIRE_RATE;
+            runStats.shots++;
+            runStats.missStreak++;
         }
 
         // Update enemies (slowed during dying via simDt)
@@ -1564,10 +2158,26 @@ function loop(timestamp) {
                     break;
                 }
             }
+            if (!removed && !dying && b.owner === 'enemy' && !b.nearMiss) {
+                const nd = Math.hypot(b.x - player.x, b.y - player.y);
+                if (b.nearMissDist === undefined || nd < b.nearMissDist) b.nearMissDist = nd;
+                const away = (b.vx * (b.x - player.x) + b.vy * (b.y - player.y)) > 0;
+                const bs = Math.hypot(b.vx, b.vy) || 1;
+                const lateral = Math.abs(player.vx * (-b.vy / bs) + player.vy * (b.vx / bs));
+                const dodging = lateral > 20;
+                if (away && dodging && b.nearMissDist < player.r + 10 &&
+                    b.nearMissDist >= player.r) {
+                    b.nearMiss = true;
+                    addScore(5, 'NEAR MISS', player.x, player.y - 26,
+                        {chain: false, color: '#ffffff', life: 0.8});
+                }
+            }
             if (!removed) {
                 if (b.owner === 'enemy' && Math.hypot(b.x - player.x, b.y - player.y) < player.r) {
                     if (player.hp > 0) {
                         player.hp -= b.dmg;
+                        runStats.damage += b.dmg;
+                        runStats.lastDamageAt = now;
                         addHitFlash(player.x, player.y, true);
                         addShake(6, 0.18);
                     }
@@ -1577,7 +2187,8 @@ function loop(timestamp) {
                         const e = enemies[j];
                         if (Math.hypot(b.x - e.x, b.y - e.y) < e.r) {
                             if (!dying) {
-                                e.hp -= b.dmg;
+                                e.hp -= b.dmg * (1 - e.armor);
+                                registerHit(e, now);
                             }
                             addHitFlash(e.x, e.y, false);
                             removed = true;
@@ -1590,6 +2201,7 @@ function loop(timestamp) {
                                     playerVy: player.vy,
                                     id: deathAlertIdCounter++
                                 });
+                                registerKill(e, now);
                                 enemies.splice(j, 1);
                                 addShake(4, 0.14);
                             }
@@ -1660,7 +2272,21 @@ function loop(timestamp) {
         ctx.fillStyle = "#200";
         ctx.fillRect(e.x - 12, e.y - 18, 24, 4);
         ctx.fillStyle = "#f00";
-        ctx.fillRect(e.x - 12, e.y - 18, (e.hp / 100) * 24, 4);
+        ctx.fillRect(e.x - 12, e.y - 18, (e.hp / e.maxHp) * 24, 4);
+
+        if (e.armor > 0) {
+            ctx.strokeStyle = 'rgba(210,210,210,0.6)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.r + 3, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        if (e.roleLabel) {
+            ctx.fillStyle = e.roleColor;
+            ctx.font = 'bold 8px Courier New';
+            ctx.fillText(e.roleLabel, e.x - 22, e.y - 24);
+        }
 
         if (e.deathAlertTimer > 0) {
             const alpha = Math.min(1, e.deathAlertTimer);
@@ -1696,14 +2322,16 @@ function loop(timestamp) {
     // Bullets with trailing tracers
     bullets.forEach(b => {
         ctx.save();
-        ctx.strokeStyle = b.owner === 'player' ? "rgba(255,255,255,0.7)" : "rgba(255,60,60,0.7)";
+        const heavy = b.owner === 'enemy' && b.role === 'overwatch';
+        ctx.strokeStyle = b.owner === 'player' ? "rgba(255,255,255,0.7)" :
+            (heavy ? "rgba(0,255,255,0.85)" : "rgba(255,60,60,0.7)");
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(b.prevX, b.prevY);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
         ctx.restore();
-        ctx.fillStyle = b.owner === 'player' ? "#fff" : "#f00";
+        ctx.fillStyle = b.owner === 'player' ? "#fff" : (heavy ? "#0ff" : "#f00");
         ctx.fillRect(b.x - 2, b.y - 2, 4, 4);
     });
 
@@ -1743,15 +2371,59 @@ function loop(timestamp) {
         ctx.restore();
     });
 
+    // Score popups rise and fade in world space.
+    scorePopups = scorePopups.filter(p => (p.t -= rawDt) > 0);
+    scorePopups.forEach(p => {
+        const k = 1 - p.t / p.life;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, p.t / 0.35));
+        ctx.fillStyle = p.color;
+        ctx.font = 'bold 10px Courier New';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.text, p.x, p.y - k * 24);
+        ctx.restore();
+    });
+    if (toast) {
+        toast.t -= rawDt;
+        if (toast.t <= 0) {
+            toast = null;
+        } else {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, toast.t / 0.4);
+            ctx.fillStyle = toast.color;
+            ctx.font = 'bold 13px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText(toast.text, canvas.width / 2, 84);
+            ctx.restore();
+        }
+    }
+
     // Desktop aim reticle (above world, below HUD text)
     drawAimIndicator();
 
-    document.getElementById('hp-val').innerText = Math.max(0, Math.ceil(player.hp));
-    document.getElementById('player-hp').style.width = Math.max(0, player.hp) + "%";
+    document.getElementById('hp-val').innerText =
+        Math.max(0, Math.ceil(player.hp / player.maxHp * 100));
+    document.getElementById('player-hp').style.width =
+        Math.max(0, player.hp / player.maxHp * 100) + "%";
     document.getElementById('ammo-val').innerText = Math.floor(player.ammo);
     document.getElementById('player-ammo').style.width = (player.ammo / MAX_AMMO * 100) + "%";
+    document.getElementById('score-val').innerText = fmtScore(score ? score.total : 0);
+    document.getElementById('best-val').innerText =
+        fmtScore(Math.max(bestScore, score ? score.total : 0));
+    document.getElementById('chain-val').innerText =
+        'x' + (combo > 1 ? (1 + (combo - 1) * 0.5).toFixed(1) : '1.0');
+    document.getElementById('reserve-val').innerText = reserveLeft > 0
+        ? ' · RESERVES: ' + reserveLeft
+        : (pendingRespawns.length > 0 ? ' · RESERVES: 0' : '');
+    const directorLine = document.getElementById('director-line');
+    directorLine.style.display = directorOn ? 'block' : 'none';
+    if (directorOn) {
+        document.getElementById('director-val').innerText = Math.round(director.pressure * 100);
+    }
 
-    if (!enemies.length) {
+    if (!enemies.length && pendingRespawns.length) {
+        document.getElementById('intel-text').innerText = 'INBOUND';
+    } else if (!enemies.length) {
         document.getElementById('intel-text').innerText = 'CLEAR';
     } else if (enemies.some(e => e.hasSight)) {
         document.getElementById('intel-text').innerText = 'CONTACT';
@@ -1762,23 +2434,24 @@ function loop(timestamp) {
     }
 
     // ----- CONDITION readout -----
+    const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp) / player.maxHp : 0;
     let condition = 'ACTIVE';
     if (player.hp <= 0) {
         condition = dying ? 'DYING' : 'K.I.A.';
-    } else if (enemies.length === 0) {
+    } else if (enemies.length === 0 && pendingRespawns.length === 0) {
         condition = 'COMPLETE';
-    } else if (player.hp <= 40) {
+    } else if (hpRatio <= 0.4) {
         condition = 'CRITICAL';
-    } else if (player.hp <= 80) {
+    } else if (hpRatio <= 0.8) {
         condition = 'WOUNDED';
     }
     document.getElementById('status-text').innerText = condition;
 
-    // ----- Screen damage overlay (aligned to 20-HP increments) -----
+    // ----- Screen damage overlay (relative to the health pool) -----
     const hp = player.hp;
-    if (hp <= 80) {
-        const stage = hp <= 40 ? 2 : hp <= 60 ? 1 : 0;
-        const stageAlpha = stage === 0 ? Math.max(0.3, (80 - hp) / 20) : 1.0;
+    if (hpRatio <= 0.8) {
+        const stage = hpRatio <= 0.4 ? 2 : hpRatio <= 0.6 ? 1 : 0;
+        const stageAlpha = stage === 0 ? Math.max(0.3, (0.8 - hpRatio) / 0.2) : 1.0;
 
         ctx.save();
         ctx.strokeStyle = `rgba(255,255,255,${0.18 + stage * 0.12})`;
@@ -1798,7 +2471,7 @@ function loop(timestamp) {
         }
         ctx.restore();
 
-        const vigStr = Math.max(0.2, Math.min(1, (80 - hp) / 80));
+        const vigStr = Math.max(0.2, Math.min(1, (0.8 - hpRatio) / 0.8));
         const vRad = ctx.createRadialGradient(
             canvas.width/2, canvas.height/2, canvas.height * 0.2,
             canvas.width/2, canvas.height/2, canvas.height * 0.75
@@ -1811,7 +2484,7 @@ function loop(timestamp) {
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.restore();
 
-        if (Math.random() < Math.max(0.03, (80 - hp) / 80 * 0.15)) {
+        if (Math.random() < Math.max(0.03, (0.8 - hpRatio) / 0.8 * 0.15)) {
             bloodDrips.push({
                 x: Math.random() * canvas.width,
                 y: 0,
@@ -1906,9 +2579,17 @@ function loop(timestamp) {
             ctx.fillStyle = '#ff0000';
             ctx.font = 'bold 52px Courier New';
             ctx.textAlign = 'center';
-            ctx.fillText('K.I.A.', canvas.width/2, canvas.height/2);
+            ctx.fillText('K.I.A.', canvas.width/2, canvas.height/2 - 20);
+            ctx.font = 'bold 19px Courier New';
+            ctx.fillStyle = '#ffd24a';
+            ctx.fillText('SCORE ' + fmtScore(score ? score.total : 0) +
+                '   ·   BEST ' + fmtScore(bestScore), canvas.width/2, canvas.height/2 + 18);
+            ctx.font = '11px Courier New';
+            ctx.fillStyle = '#ff8080';
+            ctx.fillText(awardLine() || 'NO AWARDS. TRY SHOOTING THEM.', canvas.width/2, canvas.height/2 + 38);
             ctx.font = '16px Courier New';
-            ctx.fillText('PRESS  R  TO  RESET', canvas.width/2, canvas.height/2 + 36);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillText('PRESS  R  TO  RESET', canvas.width/2, canvas.height/2 + 68);
             ctx.textAlign = 'left';
             ctx.restore();
         }
@@ -1920,17 +2601,28 @@ function loop(timestamp) {
     }
 
     // ----- Win screen (only legitimately reachable when not dying) -----
-    if (enemies.length === 0 && !dying && player.hp > 0) {
+    if (enemies.length === 0 && pendingRespawns.length === 0 && !dying && player.hp > 0) {
+        finalizeRun(true, now);
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 32px Courier New';
         ctx.textAlign = 'center';
-        ctx.fillText('THREAT ELIMINATED', canvas.width/2, canvas.height/2);
+        ctx.fillText('THREAT ELIMINATED', canvas.width/2, canvas.height/2 - 44);
+        ctx.font = 'bold 20px Courier New';
+        ctx.fillStyle = '#ffd24a';
+        ctx.fillText('SCORE ' + fmtScore(score ? score.total : 0) +
+            '   ·   BEST ' + fmtScore(bestScore), canvas.width/2, canvas.height/2 - 8);
+        ctx.font = 'bold 15px Courier New';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('RANK ' + rankFor(score ? score.total : 0), canvas.width/2, canvas.height/2 + 18);
+        ctx.font = '11px Courier New';
+        ctx.fillStyle = '#ff8080';
+        ctx.fillText(awardLine() || 'NO AWARDS', canvas.width/2, canvas.height/2 + 38);
         ctx.font = '14px Courier New';
         ctx.fillStyle = '#ff5050';
-        ctx.fillText('PRESS  R  TO  REDEPLOY', canvas.width/2, canvas.height/2 + 30);
+        ctx.fillText('PRESS  R  TO  REDEPLOY', canvas.width/2, canvas.height/2 + 66);
         ctx.textAlign = 'left';
         ctx.restore();
     }
