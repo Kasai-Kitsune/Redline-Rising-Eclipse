@@ -233,6 +233,15 @@ const ROLES = {
 };
 const ROLE_ORDER = ['breacher', 'flanker', 'overwatch'];
 
+// ----- Flanker peek + panic smoke -----
+const PEEK_RANGE = 360;
+const PEEK_HIDE_TIME = 0.38;
+const PEEK_TIME = 0.4;
+const PEEK_SHOT_DELAY = 0.06;
+const PEEK_MAX_STREAK = 2;
+const SMOKE_TRIGGER_RANGE = 64;
+const SMOKE_LIFETIME = 5.5;
+
 // ----- Maps -----
 const MAPS = [
     {
@@ -508,6 +517,7 @@ let bestScore = 0;
 let combo = 0;
 let comboTimer = 0;
 let scorePopups = [];
+let smokeClouds = [];
 let runStats = null;
 let pendingRespawns = [];
 let reserveLeft = 0;
@@ -580,6 +590,7 @@ function initGame() {
     combo = 0;
     comboTimer = 0;
     scorePopups = [];
+    smokeClouds = [];
     pendingRespawns = [];
     reserveLeft = diff.respawns;
     director = { pressure: 0.35, cueTimer: 8000 };
@@ -869,6 +880,15 @@ class Stalker {
         this.requiresContact = !!(role && role.requiresContact);
         this.roleLabel = role ? role.label : '';
         this.roleColor = role ? role.color : '#ff0000';
+        this.smokeReady = this.role === 'flanker';
+        this.peekMode = 'move';
+        this.peekTimer = 0;
+        this.peekElapsed = 0;
+        this.coverPoint = null;
+        this.peekPoint = null;
+        this.peekCount = 0;
+        this.openJuke = false;
+        this.coverSearchAt = -Infinity;
         this.holdTimer = 0;
         this.flankFixTimer = 0;
         this.flankFixedPoint = null;
@@ -1200,6 +1220,151 @@ class Stalker {
         return null;
     }
 
+    findPeekPair(px, py) {
+        const candidates = [];
+        for (let i = 0; i < 16; i++) {
+            const a = i * Math.PI / 8;
+            for (const r of [46, 72, 98]) {
+                const cx = this.x + Math.cos(a) * r;
+                const cy = this.y + Math.sin(a) * r;
+                if (isPositionInvalid({x: cx, y: cy})) continue;
+                if (checkWallCollision(this, cx, cy)) continue;
+                if (hasLoSWorld(cx, cy, px, py, currentMapIdx)) continue;
+                const ang = Math.atan2(py - cy, px - cx);
+                const ex = cx + Math.cos(ang) * 40;
+                const ey = cy + Math.sin(ang) * 40;
+                if (isPositionInvalid({x: ex, y: ey})) continue;
+                if (checkWallCollision(this, ex, ey)) continue;
+                if (!hasLoSWorld(ex, ey, px, py, currentMapIdx)) continue;
+                if (!hasLoSWorld(cx, cy, ex, ey, currentMapIdx)) continue;
+                candidates.push({cover: {x: cx, y: cy}, peek: {x: ex, y: ey}, d: Math.hypot(cx - this.x, cy - this.y)});
+            }
+        }
+        candidates.sort((a, b) => a.d - b.d);
+        for (const pair of candidates.slice(0, 4)) {
+            if (findPath(this.x, this.y, pair.cover.x, pair.cover.y, currentMapIdx) !== null) {
+                return {cover: pair.cover, peek: pair.peek};
+            }
+        }
+        return null;
+    }
+
+    makeJukePair(px, py) {
+        const base = Math.atan2(py - this.y, px - this.x);
+        for (const side of [this.flankSide, -this.flankSide]) {
+            const a = base + side * Math.PI / 2;
+            const ex = this.x + Math.cos(a) * 55;
+            const ey = this.y + Math.sin(a) * 55;
+            if (isPositionInvalid({x: ex, y: ey})) continue;
+            if (checkWallCollision(this, ex, ey)) continue;
+            if (!hasLoSWorld(this.x, this.y, ex, ey, currentMapIdx)) continue;
+            return {cover: {x: this.x, y: this.y}, peek: {x: ex, y: ey}};
+        }
+        return null;
+    }
+
+    updatePeek(px, py, dt, now) {
+        if (this.role !== 'flanker') return null;
+        const dist = Math.hypot(this.x - px, this.y - py);
+        if (dist > PEEK_RANGE || dist < SMOKE_TRIGGER_RANGE) {
+            this.peekMode = 'move';
+            this.openJuke = false;
+            this.coverPoint = null;
+            this.peekPoint = null;
+            return null;
+        }
+        if (this.peekMode === 'move') {
+            if (now < this.coverSearchAt) return null;
+            const pair = this.findPeekPair(px, py);
+            if (pair) {
+                this.coverPoint = pair.cover;
+                this.peekPoint = pair.peek;
+                this.openJuke = false;
+                this.peekMode = 'hide';
+                this.peekTimer = PEEK_HIDE_TIME;
+                this.peekElapsed = 0;
+            } else {
+                const juke = this.makeJukePair(px, py);
+                if (!juke) {
+                    this.coverSearchAt = now + 600;
+                    return null;
+                }
+                this.coverPoint = juke.cover;
+                this.peekPoint = juke.peek;
+                this.openJuke = true;
+                this.peekMode = 'hide';
+                this.peekTimer = 0;
+                this.peekElapsed = 0;
+            }
+        }
+        if (this.peekMode === 'hide') {
+            if (!this.openJuke && this.coverPoint &&
+                hasLoSWorld(this.coverPoint.x, this.coverPoint.y, px, py, currentMapIdx)) {
+                this.peekMode = 'move';
+                this.openJuke = false;
+                this.coverPoint = null;
+                this.peekPoint = null;
+                this.coverSearchAt = now + 300;
+                return null;
+            }
+            const atCover = this.coverPoint &&
+                Math.hypot(this.x - this.coverPoint.x, this.y - this.coverPoint.y) < 22;
+            this.peekTimer -= dt;
+            if (this.peekTimer <= 0) {
+                if (atCover) {
+                    this.peekMode = 'peek';
+                    this.peekElapsed = 0;
+                    this.peekTimer = PEEK_TIME;
+                    this.shootCooldown = 0;
+                } else if (this.peekTimer < -1.2) {
+                    this.peekMode = 'move';
+                    this.openJuke = false;
+                    this.coverPoint = null;
+                    this.peekPoint = null;
+                    this.coverSearchAt = now + 400;
+                    return null;
+                }
+            }
+            return this.coverPoint;
+        }
+        this.peekElapsed += dt;
+        this.peekTimer -= dt;
+        if (this.peekTimer <= 0) {
+            this.peekMode = 'hide';
+            this.peekTimer = PEEK_HIDE_TIME;
+            this.peekElapsed = 0;
+            this.peekCount++;
+            this.shootCooldown = Math.max(this.shootCooldown, 0.12);
+            if (this.peekCount >= PEEK_MAX_STREAK) {
+                this.peekCount = 0;
+                this.peekMode = 'move';
+                this.openJuke = false;
+                this.coverPoint = null;
+                this.peekPoint = null;
+                this.coverSearchAt = now + 700;
+                this.flankSide = -this.flankSide;
+                return null;
+            }
+            return this.coverPoint;
+        }
+        return this.peekPoint;
+    }
+
+    triggerPanicSmoke(now) {
+        if (this.role !== 'flanker' || !this.smokeReady) return false;
+        this.smokeReady = false;
+        this.peekMode = 'move';
+        this.openJuke = false;
+        this.coverPoint = null;
+        this.peekPoint = null;
+        this.coverSearchAt = now + 600;
+        smokeClouds.push({
+            x: this.x, y: this.y, t: 0, life: SMOKE_LIFETIME,
+            seed: Math.random() * 100
+        });
+        return true;
+    }
+
     update(dt, now) {
         this.clearZones = this.clearZones.filter(z => now - z.time < CLEAR_ZONE_LIFETIME);
 
@@ -1219,6 +1384,11 @@ class Stalker {
                 const elapsed = now - this.lastSightTime;
                 this.confidence = Math.max(0, 1 - elapsed / 6000);
             }
+        }
+
+        if (this.role === 'flanker' && this.smokeReady && canSee && player.hp > 0 &&
+            Math.hypot(player.x - this.x, player.y - this.y) < SMOKE_TRIGGER_RANGE) {
+            this.triggerPanicSmoke(now);
         }
 
         if (this.knownPos && isPositionInvalid(this.knownPos)) {
@@ -1311,6 +1481,9 @@ class Stalker {
                     const baseAngle = Math.atan2(predictedY - this.y, predictedX - this.x);
                     const randomOffset = (Math.random() - 0.5) * 0.8;
                     const distance = this.engageDistance();
+                    const peekGoal = (this.role === 'flanker' && this.knownPos)
+                        ? this.updatePeek(this.knownPos.x, this.knownPos.y, dt, now)
+                        : null;
 
                     this.flankCheckTimer -= dt;
                     if (this.flankFixTimer > 0) this.flankFixTimer -= dt;
@@ -1408,7 +1581,14 @@ class Stalker {
                         moveTargetY = flank.y;
                     }
 
-                    const shouldShoot = this.shootCooldown <= 0 && canSee;
+                    if (peekGoal) {
+                        moveTargetX = peekGoal.x;
+                        moveTargetY = peekGoal.y;
+                    }
+
+                    const peekReady = this.role !== 'flanker' || this.peekMode === 'move' ||
+                        (this.peekMode === 'peek' && this.peekElapsed >= PEEK_SHOT_DELAY);
+                    const shouldShoot = this.shootCooldown <= 0 && canSee && peekReady;
                     if (shouldShoot) {
                         const travelTime = Math.hypot(player.x - this.x, player.y - this.y) / this.bulletSpeed;
                         const aimX = realPlayerPos.x + realPlayerVel.x * travelTime;
@@ -2044,6 +2224,7 @@ function loop(timestamp) {
     // Always run cleanup (uses real time)
     deathAlerts = deathAlerts.filter(a => now - a.time < 10000);
     commsMessages = commsMessages.filter(m => now - m.time < 4000);
+    smokeClouds = smokeClouds.filter(s => (s.t += rawDt) < s.life);
 
     // Decay visual effects on real time (so flashes don't freeze in slow-mo)
     if (shakeTime > 0) {
@@ -2370,6 +2551,42 @@ function loop(timestamp) {
         ctx.stroke();
         ctx.restore();
     });
+
+    // Panic smoke: soft magenta blobs, no hard outline.
+    if (smokeClouds.length) {
+        smokeClouds.forEach(s => {
+            const fade = Math.min(1, s.t / 0.25) * Math.min(1, (s.life - s.t) / 1.2);
+            if (fade <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = fade;
+            const baseR = 150 + Math.sin(s.t * 0.7 + s.seed) * 8;
+            const base = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, baseR);
+            base.addColorStop(0, 'rgba(255,40,220,0.18)');
+            base.addColorStop(0.55, 'rgba(200,0,180,0.12)');
+            base.addColorStop(1, 'rgba(120,0,110,0)');
+            ctx.fillStyle = base;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, baseR, 0, Math.PI * 2);
+            ctx.fill();
+            for (let i = 0; i < 9; i++) {
+                const a = i * 2.399 + s.seed;
+                const dist = 60 + (i % 5) * 18;
+                const drift = Math.sin(s.t * 0.5 + i * 1.7 + s.seed) * 10;
+                const bx = s.x + Math.cos(a + s.t * 0.08) * (dist + drift);
+                const by = s.y + Math.sin(a + s.t * 0.08) * (dist + drift) * 0.72;
+                const br = 45 + (i % 4) * 12 + Math.sin(s.t * 0.9 + i) * 6;
+                const blob = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+                blob.addColorStop(0, 'rgba(255,70,235,0.22)');
+                blob.addColorStop(0.6, 'rgba(220,20,200,0.12)');
+                blob.addColorStop(1, 'rgba(180,0,160,0)');
+                ctx.fillStyle = blob;
+                ctx.beginPath();
+                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        });
+    }
 
     // Score popups rise and fade in world space.
     scorePopups = scorePopups.filter(p => (p.t -= rawDt) > 0);

@@ -27,7 +27,7 @@ Threat levels:
 
 Doctrines:
 - CLASSIC: the original soft roles.
-- STRIKE TEAM: fixed roles. BREACHER has 160 HP and 20% armor. FLANKER holds a wider angle until contact. OVERWATCH holds long range and fires heavy, fast rounds. When the breacher is hurt, the flanker closes in and the overwatch fires faster.
+- STRIKE TEAM: fixed roles. BREACHER has 160 HP and 20% armor. FLANKER holds a wider angle, then snaps out for quick peek shots. It uses cover when it can and a sidestep when it cannot. It drops a magenta smoke cloud when the player gets very close. OVERWATCH holds long range and fires heavy, fast rounds. When the breacher is hurt, the flanker closes in and the overwatch fires faster.
 
 Scoring rewards kills, chains, range, close calls, and joke awards. The best score is saved in the browser.
 
