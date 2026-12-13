@@ -70,12 +70,87 @@
             cursor: pointer; margin-top: 4px; letter-spacing: 1px;
         }
         .menu-hint { color: #600; font-size: 10px; letter-spacing: 1px; line-height: 1.5; margin-top: 6px; }
+        /* ----- Two-player co-op ----- */
+        #menuPanel { width: 300px; max-width: 92vw; }
+        .coop-join-row { display: flex; gap: 6px; align-items: stretch; }
+        #coopCodeInput {
+            flex: 1; min-width: 0; background: #0a0000; border: 1px solid #500;
+            color: #ff7777; font-family: 'Courier New', monospace; font-size: 13px;
+            padding: 7px 8px; letter-spacing: 4px; text-transform: uppercase;
+        }
+        #coopCodeInput::placeholder { color: #500; letter-spacing: 1px; }
+        .coop-color-row { display: flex; gap: 4px; }
+        .colorBtn {
+            flex: 1; background: #0a0000; border: 1px solid #500; color: #a00;
+            font-family: 'Courier New', monospace; font-size: 9px; padding: 5px 2px;
+            cursor: pointer; letter-spacing: 1px;
+        }
+        .colorBtn.active { color: #fff; border-color: #fff; background: #1a0000; }
+        .coop-status { color: #ff6060; font-size: 10px; letter-spacing: 1px; line-height: 1.5; }
+        .coop-room { color: #ffd24a; font-size: 10px; letter-spacing: 1px; }
+        .coop-room b { color: #fff; font-size: 18px; letter-spacing: 4px; }
+        #coopLobby { display: flex; flex-direction: column; gap: 7px; }
+        #coopHud { margin-top: 5px; color: #ff7777; font-size: 10px; letter-spacing: 1px; }
+        #coopHud .p1 { color: #fff; }
+        #coopHud .p2 { color: #ff2bd6; }
+        #coopHud .ff-on { color: #ffe11a; }
+        #coopHud .ff-off { color: #66ff88; }
+        #coopNotice {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            z-index: 200; justify-content: center; align-items: center;
+        }
+        #coopNotice.open { display: flex; }
+        .coop-notice-panel {
+            background: #060000; border: 1px solid #f00; padding: 22px;
+            max-width: 90vw; width: 330px; display: flex; flex-direction: column; gap: 10px;
+            text-align: center;
+        }
+        .coop-notice-title { color: #ff3030; font-size: 14px; letter-spacing: 2px; font-weight: bold; }
+        .coop-notice-text { color: #ff8080; font-size: 11px; line-height: 1.6; letter-spacing: 1px; }
+        .coop-notice-panel button {
+            background: #1a0000; border: 1px solid #600; color: #ff6666;
+            padding: 8px; font-family: 'Courier New', monospace; font-size: 11px;
+            cursor: pointer; letter-spacing: 1px;
+        }
+        .coop-notice-panel button:hover { border-color: #f00; color: #fff; }
+        .optBtn:disabled, .mapBtn:disabled { opacity: 0.35; cursor: not-allowed; }
     </style>
 </head>
 <body>
 <div id="menuOverlay">
     <div id="menuPanel">
-        <div class="menu-title">▸ MAP SELECT</div>
+        <div class="menu-title">▸ CO-OP · TWO PLAYERS</div>
+        <div id="coopHome">
+            <div class="coop-join-row">
+                <button id="hostCoopBtn" class="optBtn">HOST CO-OP</button>
+            </div>
+            <div class="coop-join-row" style="margin-top:6px;">
+                <input id="coopCodeInput" maxlength="4" placeholder="CODE" autocomplete="off" spellcheck="false">
+                <button id="joinCoopBtn" class="optBtn">JOIN</button>
+            </div>
+            <div class="menu-hint" style="margin-top:6px;">PLAYER 1: WHITE · PLAYER 2 PICKS:</div>
+            <div class="coop-color-row" id="coopColorRow">
+                <button class="colorBtn active" data-color="magenta">MAGENTA</button>
+                <button class="colorBtn" data-color="teal">TEAL</button>
+                <button class="colorBtn" data-color="yellow">YELLOW</button>
+            </div>
+            <div id="coopHomeStatus" class="coop-status" style="margin-top:6px;"></div>
+        </div>
+        <div id="coopLobby" style="display:none;">
+            <div class="coop-room">ROOM <b id="coopCode">----</b></div>
+            <button id="copyInviteBtn" class="optBtn">COPY INVITE LINK</button>
+            <div id="coopStatus" class="coop-status">WAITING FOR PLAYER 2</div>
+            <button id="ffToggle" class="optBtn">FRIENDLY FIRE: OFF</button>
+            <div id="coopRoster" class="menu-hint"></div>
+            <div id="coopColorRowLobby" class="coop-color-row" style="display:none;">
+                <button class="colorBtn active" data-color="magenta">MAGENTA</button>
+                <button class="colorBtn" data-color="teal">TEAL</button>
+                <button class="colorBtn" data-color="yellow">YELLOW</button>
+            </div>
+            <button id="leaveCoopBtn" class="optBtn">LEAVE CO-OP</button>
+        </div>
+        <div class="menu-divider"></div>
+        <div class="menu-title">▸ SOLO · MAP SELECT</div>
         <button class="mapBtn active" data-map="0">WAREHOUSE</button>
         <button class="mapBtn" data-map="1">CROSSROADS</button>
         <button class="mapBtn" data-map="2">BUNKER</button>
@@ -96,12 +171,21 @@
         <button id="menuClose">[ CLOSE ]</button>
     </div>
 </div>
+<div id="coopNotice">
+    <div class="coop-notice-panel">
+        <div id="coopNoticeTitle" class="coop-notice-title">SESSION ENDED</div>
+        <div id="coopNoticeText" class="coop-notice-text"></div>
+        <button id="coopContinueSolo">CONTINUE SOLO</button>
+        <button id="coopExitMenu">EXIT TO MENU</button>
+    </div>
+</div>
 <div id="game-container">
     <div class="ui-overlay">
         CONDITION: <span id="status-text">ACTIVE</span> | VITALITY: <span id="hp-val">100</span>%
         <div class="health-bar"><div id="player-hp" style="width: 100%;"></div></div>
         AMMO: <span id="ammo-val">15</span>
         <div class="ammo-bar"><div id="player-ammo" style="width: 100%;"></div></div>
+        <div id="coopHud" style="display:none;">CO-OP · <span class="p1" id="coopHudP1">P1 WHITE 100</span> · <span class="p2" id="coopHudP2">P2 MAGENTA 100</span> · <span class="ff-off" id="coopHudFF">FF: OFF</span></div>
         <div class="score-line">SCORE: <span id="score-val">0</span> · CHAIN: <span id="chain-val">x1.0</span> · BEST: <span id="best-val">0</span><span id="reserve-val"></span></div>
         <div class="director-line" id="director-line">DIRECTOR PRESSURE: <span id="director-val">0</span>%</div>
         SQUAD_INTEL: <span id="intel-text">SCANNING</span><br>
@@ -490,12 +574,13 @@ function smoothPath(raw, startX, startY, mapIdx) {
 
 // ----- Game objects -----
 let player;
+let players = [];
+let bulletIdCounter = 0;
 let walls;
 let enemies;
 let bullets;
 let moveInput;
 let fireInput;
-let playerShootTimer;
 let commsMessages;
 let commsIdCounter;
 let deathAlerts;
@@ -539,29 +624,104 @@ const mouse = { clientX: 0, clientY: 0, left: false, right: false };
 let touchMove = { x: 0, y: 0 };
 let touchFire = { x: 0, y: 0 };
 
-function initGame() {
-    if (mapMode === 'random') currentMapIdx = Math.floor(Math.random() * MAPS.length);
+// ----- Two-player co-op state -----
+const P1_COLOR = '#ffffff';
+const COOP_COLORS = {
+    magenta: { name: 'MAGENTA', hex: '#ff2bd6' },
+    teal:    { name: 'TEAL',    hex: '#00e5d0' },
+    yellow:  { name: 'YELLOW',  hex: '#ffe11a' }
+};
+const COOP_APP_ID = 'kasai-kitsune.github.io/redline-rising-eclipse';
+const COOP_NET_HZ = 30;
+const COOP_SNAPSHOT_INTERVAL = 1 / COOP_NET_HZ;
+const COOP_INPUT_INTERVAL = 1 / COOP_NET_HZ;
+let coop = {
+    active: false,
+    role: null,                 // 'host' or 'guest'
+    room: null,
+    code: '',
+    peerId: null,
+    connected: false,
+    waiting: false,
+    starting: false,
+    guestReady: false,
+    guestColor: COOP_COLORS.magenta.hex,
+    guestColorKey: 'magenta',
+    friendlyFire: false,
+    phase: 'idle',              // idle, playing, won, dead
+    guestInput: { x: 0, y: 0, fx: 0, fy: 0 },
+    lastGuestInputAt: 0,
+    lastSnapshotAt: 0,
+    snapshotAccum: 0,
+    inputAccum: 0,
+    pausedByHost: false,
+    noticeOpen: false,
+    actions: null,
+    unsubs: [],
+    eventUnsubs: [],
+    timers: {},
+    render: null,
+    lastError: '',
+    autoJoinTried: false
+};
+
+function makePlayer(id, x, y, color, diff) {
+    return {
+        id, x, y, r: 12, hp: diff.playerHp, maxHp: diff.playerHp,
+        vx: 0, vy: 0, prevX: x, prevY: y,
+        ammo: MAX_AMMO, ammoRechargeDelay: 0, shootTimer: 0,
+        color, input: {x: 0, y: 0, fx: 0, fy: 0},
+        aimX: 1, aimY: 0, firing: false,
+        knockVx: 0, knockVy: 0
+    };
+}
+
+function findCoopSpawn(map, base) {
+    const offsets = [
+        {x: 40, y: 0}, {x: -40, y: 0}, {x: 0, y: 40}, {x: 0, y: -40},
+        {x: 34, y: 34}, {x: -34, y: 34}, {x: 34, y: -34}, {x: -34, y: -34},
+        {x: 70, y: 0}, {x: -70, y: 0}, {x: 0, y: 70}, {x: 0, y: -70}
+    ];
+    for (const off of offsets) {
+        const p = {x: base.x + off.x, y: base.y + off.y};
+        if (p.x < 18 || p.x > canvas.width - 18 || p.y < 18 || p.y > canvas.height - 18) continue;
+        let blocked = false;
+        for (const w of map.walls) {
+            if (p.x + 12 > w.x && p.x - 12 < w.x + w.w &&
+                p.y + 12 > w.y && p.y - 12 < w.y + w.h) { blocked = true; break; }
+        }
+        if (!blocked) return p;
+    }
+    return {x: base.x, y: base.y};
+}
+
+function initGame(opts) {
+    opts = opts || {};
+    const guestMode = !!(coop.active && coop.role === 'guest');
+    if (Number.isInteger(opts.map)) currentMapIdx = opts.map;
+    else if (mapMode === 'random') currentMapIdx = Math.floor(Math.random() * MAPS.length);
     const map = MAPS[currentMapIdx];
     const diff = DIFFICULTIES[difficulty];
     document.getElementById('map-name').innerText = map.name;
     document.getElementById('doctrine-val').innerText =
         ' · ' + diff.label + ' · ' + (gameMode === 'strike' ? 'STRIKE TEAM' : 'CLASSIC');
 
-    const sp = map.playerSpawn;
-    player = {
-        x: sp.x, y: sp.y, r: 12, hp: diff.playerHp, maxHp: diff.playerHp,
-        vx: 0, vy: 0, prevX: sp.x, prevY: sp.y,
-        ammo: MAX_AMMO,
-        ammoRechargeDelay: 0
-    };
     walls = map.walls;
+    const sp = map.playerSpawn;
+    const p1 = makePlayer('p1', sp.x, sp.y, P1_COLOR, diff);
+    players = [p1];
+    if (coop.active) {
+        const s2 = findCoopSpawn(map, sp);
+        players.push(makePlayer('p2', s2.x, s2.y, coop.guestColor, diff));
+    }
+    player = (guestMode && players[1]) ? players[1] : players[0];
     enemies = [];
     bullets = [];
+    bulletIdCounter = 0;
     moveInput = {x: 0, y: 0};
     fireInput = {x: 0, y: 0};
     touchMove = {x: 0, y: 0};
     touchFire = {x: 0, y: 0};
-    playerShootTimer = 0;
     commsMessages = [];
     commsIdCounter = 0;
     deathAlerts = [];
@@ -571,12 +731,13 @@ function initGame() {
     deathInitiated = false;
     dying = false;
     dyingTimer = 0;
-    crackSets = [generateCrackSet(1), generateCrackSet(2), generateCrackSet(3)];
+    crackSets = guestMode ? [[], [], []] :
+        [generateCrackSet(1), generateCrackSet(2), generateCrackSet(3)];
     muzzleFlashes = [];
     hitFlashes = [];
     shakeMag = 0;
     shakeTime = 0;
-    spawnSquad();
+    if (!guestMode && !opts.skipSquad) spawnSquad();
 
     // Run state
     bestScore = loadBestScore();
@@ -596,9 +757,21 @@ function initGame() {
     director = { pressure: 0.35, cueTimer: 8000 };
     toast = null;
     simClock = 0;
+    coop.phase = coop.active ? 'playing' : 'idle';
+    coop.noticeOpen = false;
+    coop.snapshotAccum = 1;
+    coop.inputAccum = 0;
+    coop.pausedByHost = false;
+    coop.render = null;
+    if (coop.active && coop.role === 'host') {
+        coop.lastGuestInputAt = performance.now();
+    }
+    if (coop.active && coop.role === 'guest') {
+        coop.lastSnapshotAt = performance.now();
+    }
 
-    if (difficulty === 'masochist') announce('MASOCHIST · THEY COME BACK', '#ff2020');
-    else if (gameMode === 'strike') announce('STRIKE TEAM · ROLES ACTIVE', '#00ffff');
+    if (!guestMode && difficulty === 'masochist') announce('MASOCHIST · THEY COME BACK', '#ff2020');
+    else if (!guestMode && gameMode === 'strike') announce('STRIKE TEAM · ROLES ACTIVE', '#00ffff');
 }
 
 // ----- Crack generation -----
@@ -1365,14 +1538,27 @@ class Stalker {
         return true;
     }
 
+    pickTarget() {
+        let best = null, bestD = Infinity;
+        for (const p of players) {
+            if (!p || p.hp <= 0) continue;
+            const d = Math.hypot(p.x - this.x, p.y - this.y);
+            if (d >= this.sightRange) continue;
+            if (!hasLoS(this, p)) continue;
+            if (d < bestD) { best = p; bestD = d; }
+        }
+        return best;
+    }
+
     update(dt, now) {
         this.clearZones = this.clearZones.filter(z => now - z.time < CLEAR_ZONE_LIFETIME);
 
         this.pruneProcessedIds();
 
-        const realPlayerPos = {x: player.x, y: player.y};
-        const realPlayerVel = {x: player.vx, y: player.vy};
-        const canSee = hasLoS(this, player) && Math.hypot(player.x - this.x, player.y - this.y) < this.sightRange;
+        const target = this.pickTarget();
+        const realPlayerPos = target ? {x: target.x, y: target.y} : {x: this.x, y: this.y};
+        const realPlayerVel = target ? {x: target.vx, y: target.vy} : {x: 0, y: 0};
+        const canSee = !!target;
         this.hasSight = canSee;
         if (canSee) {
             this.knownPos = {x: realPlayerPos.x, y: realPlayerPos.y};
@@ -1386,8 +1572,8 @@ class Stalker {
             }
         }
 
-        if (this.role === 'flanker' && this.smokeReady && canSee && player.hp > 0 &&
-            Math.hypot(player.x - this.x, player.y - this.y) < SMOKE_TRIGGER_RANGE) {
+        if (this.role === 'flanker' && this.smokeReady && canSee && target.hp > 0 &&
+            Math.hypot(target.x - this.x, target.y - this.y) < SMOKE_TRIGGER_RANGE) {
             this.triggerPanicSmoke(now);
         }
 
@@ -1513,7 +1699,7 @@ class Stalker {
                     // to it would pass through the player, adjust the angle. The
                     // stalker never stops and never abandons the flank.
                     if (this.holdAngle && canSee) {
-                        const holdDist = Math.hypot(player.x - this.x, player.y - this.y);
+                        const holdDist = Math.hypot(target.x - this.x, target.y - this.y);
                         if (holdDist >= this.minRange) this.holdTimer = 1.0;
                     }
                     if (this.holdTimer > 0) {
@@ -1589,8 +1775,8 @@ class Stalker {
                     const peekReady = this.role !== 'flanker' || this.peekMode === 'move' ||
                         (this.peekMode === 'peek' && this.peekElapsed >= PEEK_SHOT_DELAY);
                     const shouldShoot = this.shootCooldown <= 0 && canSee && peekReady;
-                    if (shouldShoot) {
-                        const travelTime = Math.hypot(player.x - this.x, player.y - this.y) / this.bulletSpeed;
+                    if (shouldShoot && target) {
+                        const travelTime = Math.hypot(target.x - this.x, target.y - this.y) / this.bulletSpeed;
                         const aimX = realPlayerPos.x + realPlayerVel.x * travelTime;
                         const aimY = realPlayerPos.y + realPlayerVel.y * travelTime;
                         const angle = Math.atan2(aimY - this.y, aimX - this.x);
@@ -1601,7 +1787,8 @@ class Stalker {
                             vy: Math.sin(angle) * this.bulletSpeed,
                             dmg: this.damage,
                             owner: 'enemy',
-                            role: this.role
+                            role: this.role,
+                            id: bulletIdCounter++
                         });
                         playShot(false);
                         addMuzzleFlash(this.x, this.y, angle, false);
@@ -1807,7 +1994,11 @@ window.addEventListener('keydown', (e) => {
     }
     keys.add(code);
     if (PREVENT_KEYS.has(code)) e.preventDefault();
-    if (code === 'KeyR') reset();
+    if (code === 'KeyR') {
+        const guestLocked = coop.active && coop.role === 'guest';
+        const lobbyLocked = (coop.room || coop.waiting) && !coop.active;
+        if (!guestLocked && !lobbyLocked) reset();
+    }
     if (code === 'Escape' || code === 'KeyM') {
         if (menuOverlay.classList.contains('open')) closeMenu();
         else openMenu();
@@ -1915,6 +2106,8 @@ function drawAimIndicator() {
 
 // ----- Reset -----
 function reset() {
+    if (coop.active && coop.role === 'guest') return;
+    if ((coop.room || coop.waiting) && !coop.active) return;
     if (animFrameId) cancelAnimationFrame(animFrameId);
     initGame();
     gameActive = true;
@@ -1927,8 +2120,10 @@ document.getElementById('resetBtn').addEventListener('click', reset);
 const menuOverlay = document.getElementById('menuOverlay');
 function openMenu() {
     menuOverlay.classList.add('open');
+    updateCoopUI();
 }
 function closeMenu() {
+    if ((coop.room || coop.waiting) && !coop.active) leaveLobby();
     menuOverlay.classList.remove('open');
     lastTimestamp = performance.now();
 }
@@ -1940,6 +2135,7 @@ menuOverlay.addEventListener('click', e => {
 
 document.querySelectorAll('.mapBtn').forEach(btn => {
     btn.addEventListener('click', () => {
+        if (coop.room || coop.waiting) return;
         document.querySelectorAll('.mapBtn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const val = btn.dataset.map;
@@ -1992,6 +2188,7 @@ function syncMenu() {
 }
 document.querySelectorAll('.diffBtn').forEach(btn => {
     btn.addEventListener('click', () => {
+        if (coop.room || coop.waiting) return;
         difficulty = btn.dataset.diff;
         if (!DIFFICULTIES[difficulty]) difficulty = 'normal';
         syncMenu();
@@ -2002,6 +2199,7 @@ document.querySelectorAll('.diffBtn').forEach(btn => {
 });
 document.querySelectorAll('.modeBtn').forEach(btn => {
     btn.addEventListener('click', () => {
+        if (coop.room || coop.waiting) return;
         gameMode = btn.dataset.mode === 'strike' ? 'strike' : 'classic';
         syncMenu();
         savePrefs();
@@ -2010,6 +2208,7 @@ document.querySelectorAll('.modeBtn').forEach(btn => {
     });
 });
 directorToggle.addEventListener('click', () => {
+    if (coop.room || coop.waiting) return;
     directorOn = !directorOn;
     refreshDirectorToggle();
     savePrefs();
@@ -2051,7 +2250,8 @@ function registerHit(e, now) {
     }
     runStats.missStreak = 0;
 }
-function registerKill(e, now) {
+function registerKill(e, now, scorer) {
+    scorer = scorer || player || players[0] || {x: 0, y: 0, ammo: 0, hp: 0, maxHp: 1};
     runStats.kills++;
     runStats.lastKillAt = now;
     if (!runStats.firstBlood) {
@@ -2062,14 +2262,16 @@ function registerKill(e, now) {
     comboTimer = 3.0;
     addScore(100, 'KILL', e.x, e.y, {color: '#ffd24a'});
 
-    const dToPlayer = Math.hypot(e.x - player.x, e.y - player.y);
+    const scorerX = Number.isFinite(scorer.x) ? scorer.x : 0;
+    const scorerY = Number.isFinite(scorer.y) ? scorer.y : 0;
+    const dToPlayer = Math.hypot(e.x - scorerX, e.y - scorerY);
     if (dToPlayer < 45) addScore(150, 'PERSONAL SPACE', e.x, e.y - 14, {chain: false, color: '#ff5050'});
     else if (dToPlayer < 90) addScore(60, 'POINT BLANK', e.x, e.y - 14, {chain: false});
     if (dToPlayer > 430) addScore(100, 'LONG SHOT', e.x, e.y - 14, {chain: false, color: '#66ccff'});
     if (!e.hasSight && e.confidence < 0.35) addScore(150, 'GHOSTED', e.x, e.y - 14, {chain: false, color: '#aaaaff'});
-    if (player.ammo < 1) addScore(100, 'LAST ROUND', e.x, e.y - 14, {chain: false, color: '#ffaa00'});
-    if (player.hp <= 25) addScore(120, 'BARELY ALIVE', e.x, e.y - 14, {chain: false, color: '#ff3030'});
-    if (player.hp >= player.maxHp) addScore(40, 'UNTOUCHED', e.x, e.y - 14, {chain: false, color: '#88ff88'});
+    if (scorer.ammo < 1) addScore(100, 'LAST ROUND', e.x, e.y - 14, {chain: false, color: '#ffaa00'});
+    if (scorer.hp <= 25) addScore(120, 'BARELY ALIVE', e.x, e.y - 14, {chain: false, color: '#ff3030'});
+    if (scorer.hp >= scorer.maxHp) addScore(40, 'UNTOUCHED', e.x, e.y - 14, {chain: false, color: '#88ff88'});
     if (e.broadcastTimer > 0) addScore(120, 'CUT THE FEED', e.x, e.y - 14, {chain: false, color: '#00ffff'});
     if (e.isRespawn) addScore(100, 'AGAIN?', e.x, e.y - 14, {chain: false, color: '#c080ff'});
     if (e.armor > 0) addScore(75, 'TANK BUSTER', e.x, e.y - 14, {chain: false, color: '#c0c0c0'});
@@ -2098,16 +2300,17 @@ function registerKill(e, now) {
             at: now + 5000 + Math.random() * 4000,
             id: e.id,
             x: e.x, y: e.y,
-            spawn: pickRespawnPoint(e.id)
+            spawn: pickRespawnPoint(e.id, scorer)
         });
         announce('REINFORCEMENT INBOUND · ' + reserveLeft + ' LEFT', '#ff3030');
     }
 }
-function pickRespawnPoint(id) {
+function pickRespawnPoint(id, avoidPlayer) {
     const spawns = MAPS[currentMapIdx].enemySpawns;
+    const avoid = (players && players.length ? players : [avoidPlayer]).filter(p => p && p.hp > 0);
     let sp = spawns[id % spawns.length];
-    if (Math.hypot(sp.x - player.x, sp.y - player.y) < 90) {
-        const alt = spawns.find(s => Math.hypot(s.x - player.x, s.y - player.y) >= 90);
+    if (avoid.some(p => Math.hypot(sp.x - p.x, sp.y - p.y) < 90)) {
+        const alt = spawns.find(s => avoid.every(p => Math.hypot(s.x - p.x, s.y - p.y) >= 90));
         if (alt) sp = alt;
     }
     return {x: sp.x, y: sp.y};
@@ -2154,7 +2357,9 @@ function finalizeRun(win, now) {
 // ----- Director (experimental) -----
 function updateDirector(dt, now) {
     if (!directorOn || !runStats) return;
-    const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp) / player.maxHp : 1;
+    const focus = (players || []).find(p => p.hp > 0) || player;
+    if (!focus) return;
+    const hpRatio = focus.maxHp > 0 ? Math.max(0, focus.hp) / focus.maxHp : 1;
     const acc = runStats.shots > 0 ? runStats.hits / runStats.shots : 0;
     let target = 0.35;
     if (now - runStats.lastDamageAt > 12000) target += 0.2;
@@ -2171,8 +2376,8 @@ function updateDirector(dt, now) {
         if (now - runStats.lastContact > 12000 && director.pressure > 0.45) {
             const a = Math.random() * Math.PI * 2;
             const r = 90 + Math.random() * 130;
-            const nx = Math.max(20, Math.min(canvas.width - 20, player.x + Math.cos(a) * r));
-            const ny = Math.max(20, Math.min(canvas.height - 20, player.y + Math.sin(a) * r));
+            const nx = Math.max(20, Math.min(canvas.width - 20, focus.x + Math.cos(a) * r));
+            const ny = Math.max(20, Math.min(canvas.height - 20, focus.y + Math.sin(a) * r));
             enemies.forEach(e => {
                 if (e.confidence < 0.35) {
                     e.knownPos = {x: nx, y: ny};
@@ -2186,36 +2391,235 @@ function updateDirector(dt, now) {
     }
 }
 
+// ----- Co-op simulation helpers -----
+function sanitizeGuestInput(input) {
+    const clamp = v => Math.max(-1, Math.min(1, Number(v) || 0));
+    let x = clamp(input && input.x), y = clamp(input && input.y);
+    let fx = clamp(input && input.fx), fy = clamp(input && input.fy);
+    const m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; }
+    const fm = Math.hypot(fx, fy);
+    if (fm > 1) { fx /= fm; fy /= fm; }
+    return {x, y, fx, fy};
+}
+
+function updatePlayerMovement(p, dt) {
+    if (!p) return;
+    if (p.hp <= 0) { p.vx = 0; p.vy = 0; return; }
+    const input = p.input || {x: 0, y: 0};
+    let dx = (input.x || 0) * PLAYER_SPEED * dt + p.knockVx * dt;
+    let dy = (input.y || 0) * PLAYER_SPEED * dt + p.knockVy * dt;
+    let newX = p.x + dx;
+    let newY = p.y + dy;
+    if (checkWallCollision(p, newX, p.y)) newX = p.x;
+    if (checkWallCollision(p, newX, newY)) newY = p.y;
+    if (checkWallCollision(p, newX, newY)) { newX = p.x; newY = p.y; }
+    p.prevX = p.x;
+    p.prevY = p.y;
+    p.x = newX;
+    p.y = newY;
+    p.vx = dt > 0 ? (p.x - p.prevX) / dt : 0;
+    p.vy = dt > 0 ? (p.y - p.prevY) / dt : 0;
+    const decay = Math.exp(-9 * dt);
+    p.knockVx *= decay;
+    p.knockVy *= decay;
+}
+
+function updatePlayerCombat(p, dt, now) {
+    if (!p) return;
+    if (p.hp <= 0) { p.firing = false; p.vx = 0; p.vy = 0; return; }
+    if (p.ammoRechargeDelay > 0) {
+        p.ammoRechargeDelay -= dt;
+    } else if (p.ammo < MAX_AMMO) {
+        p.ammo = Math.min(MAX_AMMO, p.ammo +
+            AMMO_RECHARGE_RATE * DIFFICULTIES[difficulty].ammoRegen * dt);
+    }
+
+    p.shootTimer -= dt;
+    const fx = p.input ? p.input.fx : 0;
+    const fy = p.input ? p.input.fy : 0;
+    const firePower = Math.hypot(fx, fy);
+    p.firing = firePower > 0.01;
+    if (p.firing) {
+        p.aimX = fx / firePower;
+        p.aimY = fy / firePower;
+    }
+    if (firePower > 0.6 && p.shootTimer <= 0 && p.ammo >= 1) {
+        const angle = Math.atan2(fy, fx);
+        bullets.push({
+            id: bulletIdCounter++,
+            x: p.x, y: p.y,
+            prevX: p.x, prevY: p.y,
+            vx: Math.cos(angle) * PLAYER_BULLET_SPEED,
+            vy: Math.sin(angle) * PLAYER_BULLET_SPEED,
+            dmg: 15,
+            owner: 'player',
+            playerId: p.id,
+            color: p.color
+        });
+        playShot(true);
+        addMuzzleFlash(p.x, p.y, angle, true);
+        addShake(1.5, 0.06);
+        p.ammo -= 1;
+        p.ammoRechargeDelay = AMMO_RECHARGE_DELAY;
+        p.shootTimer = PLAYER_FIRE_RATE;
+        runStats.shots++;
+        runStats.missStreak++;
+    }
+}
+
+function applyKnockback(p, b) {
+    const speed = Math.hypot(b.vx, b.vy) || 1;
+    p.knockVx += (b.vx / speed) * 190;
+    p.knockVy += (b.vy / speed) * 190;
+}
+
+function applyPlayerDamage(p, dmg, now, friendly) {
+    if (!p || p.hp <= 0) return;
+    p.hp -= dmg;
+    runStats.damage += dmg;
+    runStats.lastDamageAt = now;
+    addHitFlash(p.x, p.y, true);
+    addShake(friendly ? 4 : 6, 0.18);
+    if (p.hp <= 0) {
+        p.hp = 0;
+        p.vx = 0;
+        p.vy = 0;
+        p.firing = false;
+        announce((p.id === 'p1' ? 'P1' : 'P2') + ' DOWN', p.color);
+        addShake(10, 0.32);
+    }
+}
+
+function updateBullets(simDt, now) {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.prevX = b.x;
+        b.prevY = b.y;
+        b.x += b.vx * simDt;
+        b.y += b.vy * simDt;
+        let removed = false;
+        if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) removed = true;
+        for (let w of walls) {
+            if (b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) {
+                removed = true;
+                break;
+            }
+        }
+
+        if (!removed && !dying && b.owner === 'enemy' && !b.nearMiss) {
+            for (const p of players) {
+                if (!p || p.hp <= 0) continue;
+                const nd = Math.hypot(b.x - p.x, b.y - p.y);
+                if (b.nearMissDist === undefined || nd < b.nearMissDist) b.nearMissDist = nd;
+                const away = (b.vx * (b.x - p.x) + b.vy * (b.y - p.y)) > 0;
+                const bs = Math.hypot(b.vx, b.vy) || 1;
+                const lateral = Math.abs(p.vx * (-b.vy / bs) + p.vy * (b.vx / bs));
+                const dodging = lateral > 20;
+                if (away && dodging && b.nearMissDist < p.r + 10 && b.nearMissDist >= p.r) {
+                    b.nearMiss = true;
+                    addScore(5, 'NEAR MISS', p.x, p.y - 26,
+                        {chain: false, color: '#ffffff', life: 0.8});
+                    break;
+                }
+            }
+        }
+
+        if (!removed) {
+            if (b.owner === 'enemy') {
+                for (const p of players) {
+                    if (!p || p.hp <= 0) continue;
+                    if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
+                        applyPlayerDamage(p, b.dmg, now, false);
+                        removed = true;
+                        break;
+                    }
+                }
+            } else if (b.owner === 'player') {
+                // Friendly fire is off by default. A player's own bullet never hits them.
+                if (coop.active && coop.friendlyFire) {
+                    for (const p of players) {
+                        if (!p || p.hp <= 0 || p.id === b.playerId) continue;
+                        if (Math.hypot(b.x - p.x, b.y - p.y) < p.r) {
+                            applyPlayerDamage(p, b.dmg, now, true);
+                            applyKnockback(p, b);
+                            removed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!removed) {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const e = enemies[j];
+                        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r) {
+                            if (!dying) {
+                                e.hp -= b.dmg * (1 - e.armor);
+                                registerHit(e, now);
+                            }
+                            addHitFlash(e.x, e.y, false);
+                            removed = true;
+                            if (!dying && e.hp <= 0) {
+                                const shooter = players.find(p => p.id === b.playerId) || player;
+                                deathAlerts.push({
+                                    time: now,
+                                    deadPos: {x: e.x, y: e.y},
+                                    playerPos: {x: shooter.x, y: shooter.y},
+                                    playerVx: shooter.vx,
+                                    playerVy: shooter.vy,
+                                    id: deathAlertIdCounter++
+                                });
+                                registerKill(e, now, shooter);
+                                enemies.splice(j, 1);
+                                addShake(4, 0.14);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if (removed) bullets.splice(i, 1);
+    }
+}
+
 // ----- Main loop -----
 let lastTimestamp = performance.now();
 
 function loop(timestamp) {
-    let rawDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+    const realDt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
     const menuOpen = menuOverlay.classList.contains('open');
-    if (menuOpen) rawDt = 0;                 // full stop: no sim, no timers
+    const isGuest = !!(coop.active && coop.role === 'guest');
+    const noticeOpen = !!coop.noticeOpen;
+    let rawDt = (menuOpen || noticeOpen) ? 0 : realDt;
     simClock += rawDt * 1000;
     const now = simClock;
 
-    // Detect transition into dying state (player just hit 0 HP)
-    if (player.hp <= 0 && !dying && !deathInitiated) {
+    if (coop.active) updateCoopNet(realDt, now);
+
+    const allDead = players.length > 0 && players.every(p => p.hp <= 0);
+    // Detect transition into dying state (all players hit 0 HP).
+    if (!isGuest && allDead && !dying && !deathInitiated) {
         dying = true;
         dyingTimer = DYING_DURATION;
         playDeathGlitch();
         addShake(10, 0.4);
         deathInitiated = true;
         finalizeRun(false, now);
+        if (coop.active) coop.phase = 'dead';
     }
 
-    // Simulation timestep: slowed during dying, frozen after death wash starts
+    // Simulation timestep: slowed during dying, frozen after death wash starts.
     let simDt;
-    if (dying) {
+    if (isGuest) {
+        simDt = 0;
+    } else if (dying) {
         simDt = rawDt * DYING_SLOW_FACTOR;
         dyingTimer -= rawDt;
         if (dyingTimer <= 0) {
             dying = false; // hand off to death wash sequence
         }
-    } else if (player.hp <= 0) {
+    } else if (allDead) {
         simDt = 0; // frozen during death wash
     } else {
         simDt = rawDt;
@@ -2237,10 +2641,26 @@ function loop(timestamp) {
     // Resolve desktop + touch inputs every frame.
     computeInputs();
 
-    // Only run game logic while there is sim time and enemies or reserves remain.
-    if (simDt > 0 && (enemies.length > 0 || pendingRespawns.length > 0)) {
-        const playerCanAct = !dying && player.hp > 0;
+    // Guest: capture its own input, send it, and render host snapshots.
+    // It never runs enemy AI, collisions, spawning, scoring, or game RNG.
+    if (isGuest) {
+        const guestPlayer = players[1] || player;
+        if (guestPlayer) {
+            guestPlayer.input = {x: moveInput.x, y: moveInput.y,
+                fx: fireInput.x, fy: fireInput.y};
+        }
+        coop.inputAccum += realDt;
+        if (coop.inputAccum >= COOP_INPUT_INTERVAL) {
+            coop.inputAccum = 0;
+            const localPaused = menuOpen || noticeOpen;
+            sendGuestInput(localPaused ? {x: 0, y: 0, fx: 0, fy: 0} :
+                {x: moveInput.x, y: moveInput.y, fx: fireInput.x, fy: fireInput.y});
+        }
+        updateGuestInterpolation(realDt);
+    }
 
+    // Only the host or a solo run simulates enemies, bullets, and physics.
+    if (!isGuest && simDt > 0 && (enemies.length > 0 || pendingRespawns.length > 0)) {
         // Pending Nightmare reinforcements.
         for (let i = pendingRespawns.length - 1; i >= 0; i--) {
             if (now < pendingRespawns[i].at) continue;
@@ -2262,136 +2682,51 @@ function loop(timestamp) {
         }
         updateDirector(simDt, now);
         enemies.forEach(e => {
-            const d = Math.hypot(e.x - player.x, e.y - player.y);
-            if (d < runStats.closestEnemy) runStats.closestEnemy = d;
+            for (const p of players) {
+                if (!p || p.hp <= 0) continue;
+                const d = Math.hypot(e.x - p.x, e.y - p.y);
+                if (d < runStats.closestEnemy) runStats.closestEnemy = d;
+            }
             if (e.hasSight) runStats.lastContact = now;
         });
 
-        // Player movement (gated by playerCanAct)
-        if (playerCanAct) {
-            const moveX = moveInput.x * PLAYER_SPEED * simDt;
-            const moveY = moveInput.y * PLAYER_SPEED * simDt;
-            let newX = player.x + moveX;
-            let newY = player.y + moveY;
-            if (checkWallCollision(player, newX, player.y)) newX = player.x;
-            if (checkWallCollision(player, newX, newY)) newY = player.y;
-            if (checkWallCollision(player, newX, newY)) {
-                newX = player.x;
-                newY = player.y;
-            }
-            player.prevX = player.x;
-            player.prevY = player.y;
-            player.x = newX;
-            player.y = newY;
-            player.vx = (player.x - player.prevX) / simDt;
-            player.vy = (player.y - player.prevY) / simDt;
-        } else {
-            player.vx = 0;
-            player.vy = 0;
+        // Player 1 is local. On a host, player 2 uses the guest's last input.
+        if (players[0]) {
+            players[0].input = {x: moveInput.x, y: moveInput.y,
+                fx: fireInput.x, fy: fireInput.y};
+        }
+        if (coop.active && coop.role === 'host' && players[1]) {
+            const guestInput = sanitizeGuestInput(coop.guestInput);
+            coop.guestInput = guestInput;
+            players[1].input = {x: guestInput.x, y: guestInput.y,
+                fx: guestInput.fx, fy: guestInput.fy};
         }
 
-        // ----- Ammo recharge -----
-        if (player.ammoRechargeDelay > 0) {
-            player.ammoRechargeDelay -= simDt;
-        } else if (player.ammo < MAX_AMMO) {
-            player.ammo = Math.min(MAX_AMMO, player.ammo +
-                AMMO_RECHARGE_RATE * DIFFICULTIES[difficulty].ammoRegen * simDt);
-        }
-
-        // Player shooting (gated by playerCanAct + ammo)
-        playerShootTimer -= simDt;
-        const firePower = Math.hypot(fireInput.x, fireInput.y);
-        if (playerCanAct && firePower > 0.6 && playerShootTimer <= 0 && player.ammo >= 1) {
-            const angle = Math.atan2(fireInput.y, fireInput.x);
-            bullets.push({
-                x: player.x, y: player.y,
-                prevX: player.x, prevY: player.y,
-                vx: Math.cos(angle) * PLAYER_BULLET_SPEED,
-                vy: Math.sin(angle) * PLAYER_BULLET_SPEED,
-                dmg: 15,
-                owner: 'player'
-            });
-            playShot(true);
-            addMuzzleFlash(player.x, player.y, angle, true);
-            addShake(1.5, 0.06);
-            player.ammo -= 1;
-            player.ammoRechargeDelay = AMMO_RECHARGE_DELAY;
-            playerShootTimer = PLAYER_FIRE_RATE;
-            runStats.shots++;
-            runStats.missStreak++;
-        }
+        players.forEach(p => {
+            updatePlayerMovement(p, simDt);
+            updatePlayerCombat(p, simDt, now);
+        });
 
         // Update enemies (slowed during dying via simDt)
         enemies.forEach(e => e.update(simDt, now));
 
-        // Update bullets
-        for (let i = bullets.length - 1; i >= 0; i--) {
-            const b = bullets[i];
-            b.prevX = b.x;
-            b.prevY = b.y;
-            b.x += b.vx * simDt;
-            b.y += b.vy * simDt;
-            let removed = false;
-            if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) removed = true;
-            for (let w of walls) {
-                if (b.x > w.x && b.x < w.x + w.w && b.y > w.y && b.y < w.y + w.h) {
-                    removed = true;
-                    break;
-                }
-            }
-            if (!removed && !dying && b.owner === 'enemy' && !b.nearMiss) {
-                const nd = Math.hypot(b.x - player.x, b.y - player.y);
-                if (b.nearMissDist === undefined || nd < b.nearMissDist) b.nearMissDist = nd;
-                const away = (b.vx * (b.x - player.x) + b.vy * (b.y - player.y)) > 0;
-                const bs = Math.hypot(b.vx, b.vy) || 1;
-                const lateral = Math.abs(player.vx * (-b.vy / bs) + player.vy * (b.vx / bs));
-                const dodging = lateral > 20;
-                if (away && dodging && b.nearMissDist < player.r + 10 &&
-                    b.nearMissDist >= player.r) {
-                    b.nearMiss = true;
-                    addScore(5, 'NEAR MISS', player.x, player.y - 26,
-                        {chain: false, color: '#ffffff', life: 0.8});
-                }
-            }
-            if (!removed) {
-                if (b.owner === 'enemy' && Math.hypot(b.x - player.x, b.y - player.y) < player.r) {
-                    if (player.hp > 0) {
-                        player.hp -= b.dmg;
-                        runStats.damage += b.dmg;
-                        runStats.lastDamageAt = now;
-                        addHitFlash(player.x, player.y, true);
-                        addShake(6, 0.18);
-                    }
-                    removed = true;
-                } else if (b.owner === 'player') {
-                    for (let j = enemies.length - 1; j >= 0; j--) {
-                        const e = enemies[j];
-                        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r) {
-                            if (!dying) {
-                                e.hp -= b.dmg * (1 - e.armor);
-                                registerHit(e, now);
-                            }
-                            addHitFlash(e.x, e.y, false);
-                            removed = true;
-                            if (!dying && e.hp <= 0) {
-                                deathAlerts.push({
-                                    time: now,
-                                    deadPos: {x: e.x, y: e.y},
-                                    playerPos: {x: player.x, y: player.y},
-                                    playerVx: player.vx,
-                                    playerVy: player.vy,
-                                    id: deathAlertIdCounter++
-                                });
-                                registerKill(e, now);
-                                enemies.splice(j, 1);
-                                addShake(4, 0.14);
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-            if (removed) bullets.splice(i, 1);
+        // Update bullets and player/ally/enemy collisions on the host only.
+        updateBullets(simDt, now);
+
+        if (coop.active && coop.role === 'host' && coop.phase === 'playing' &&
+            enemies.length === 0 && pendingRespawns.length === 0) {
+            coop.phase = 'won';
+            finalizeRun(true, now);
+        }
+    }
+
+    // Host sends compact snapshots at roughly 30 Hz.
+    if (coop.active && coop.role === 'host' && coop.connected) {
+        coop.snapshotAccum += realDt;
+        const snapshotInterval = (menuOpen || noticeOpen) ? 0.2 : COOP_SNAPSHOT_INTERVAL;
+        if (coop.snapshotAccum >= snapshotInterval) {
+            coop.snapshotAccum = 0;
+            sendHostSnapshot(menuOpen || noticeOpen);
         }
     }
 
@@ -2429,20 +2764,41 @@ function loop(timestamp) {
         }
     }
 
-    // Draw player
-    ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
-    ctx.fill();
-    // Player aim nub — shows current fire direction.
-    const fp = Math.hypot(fireInput.x, fireInput.y);
-    if (fp > 0.01) {
-        const ang = Math.atan2(fireInput.y, fireInput.x);
-        ctx.fillStyle = "#ff5050";
+    // Draw both players. Labels and colors stay distinct in co-op.
+    players.forEach(p => {
+        const alive = p.hp > 0;
+        ctx.save();
+        ctx.globalAlpha = alive ? 1 : 0.4;
+        ctx.fillStyle = alive ? p.color : '#3a1010';
         ctx.beginPath();
-        ctx.arc(player.x + Math.cos(ang) * (player.r + 5), player.y + Math.sin(ang) * (player.r + 5), 3.5, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
-    }
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r + 2, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        if (coop.active) {
+            ctx.fillStyle = p.color;
+            ctx.font = 'bold 9px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText(p.id === 'p1' ? 'P1' : 'P2', p.x, p.y - p.r - 7);
+            if (!alive) {
+                ctx.fillStyle = '#ff3030';
+                ctx.font = 'bold 8px Courier New';
+                ctx.fillText('DOWN', p.x, p.y + p.r + 11);
+            }
+        }
+        if (alive && p.firing) {
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x + p.aimX * (p.r + 5), p.y + p.aimY * (p.r + 5), 3.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    });
+    ctx.textAlign = 'left';
 
     enemies.forEach(e => {
         ctx.fillStyle = "#ff0000";
@@ -2500,19 +2856,21 @@ function loop(timestamp) {
         }
     });
 
-    // Bullets with trailing tracers
+    // Bullets with trailing tracers. Player 2's rounds use its chosen color.
     bullets.forEach(b => {
         ctx.save();
+        const isPlayerBullet = b.owner === 'player';
         const heavy = b.owner === 'enemy' && b.role === 'overwatch';
-        ctx.strokeStyle = b.owner === 'player' ? "rgba(255,255,255,0.7)" :
-            (heavy ? "rgba(0,255,255,0.85)" : "rgba(255,60,60,0.7)");
+        const color = isPlayerBullet ? (b.color || '#ffffff') : (heavy ? '#00ffff' : '#ff3c3c');
+        ctx.globalAlpha = isPlayerBullet ? 0.78 : 1;
+        ctx.strokeStyle = color;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(b.prevX, b.prevY);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
         ctx.restore();
-        ctx.fillStyle = b.owner === 'player' ? "#fff" : (heavy ? "#0ff" : "#f00");
+        ctx.fillStyle = color;
         ctx.fillRect(b.x - 2, b.y - 2, 4, 4);
     });
 
@@ -2633,10 +2991,12 @@ function loop(timestamp) {
         ? ' · RESERVES: ' + reserveLeft
         : (pendingRespawns.length > 0 ? ' · RESERVES: 0' : '');
     const directorLine = document.getElementById('director-line');
-    directorLine.style.display = directorOn ? 'block' : 'none';
-    if (directorOn) {
+    const showDirector = directorOn && !(coop.active && coop.role === 'guest');
+    directorLine.style.display = showDirector ? 'block' : 'none';
+    if (showDirector) {
         document.getElementById('director-val').innerText = Math.round(director.pressure * 100);
     }
+    updateCoopHud();
 
     if (!enemies.length && pendingRespawns.length) {
         document.getElementById('intel-text').innerText = 'INBOUND';
@@ -2654,7 +3014,8 @@ function loop(timestamp) {
     const hpRatio = player.maxHp > 0 ? Math.max(0, player.hp) / player.maxHp : 0;
     let condition = 'ACTIVE';
     if (player.hp <= 0) {
-        condition = dying ? 'DYING' : 'K.I.A.';
+        condition = (coop.active && players.some(p => p.hp > 0)) ? 'DOWN' :
+            (dying ? 'DYING' : 'K.I.A.');
     } else if (enemies.length === 0 && pendingRespawns.length === 0) {
         condition = 'COMPLETE';
     } else if (hpRatio <= 0.4) {
@@ -2759,7 +3120,7 @@ function loop(timestamp) {
 
     // ----- Death screen (animated) -----
     // Starts only after dying slow-mo finishes.
-    if (player.hp <= 0 && !dying && deathInitiated) {
+    if (!coop.active && player.hp <= 0 && !dying && deathInitiated) {
         deathProgress = Math.min(1, deathProgress + rawDt * 1.1);
 
         ctx.save();
@@ -2818,7 +3179,7 @@ function loop(timestamp) {
     }
 
     // ----- Win screen (only legitimately reachable when not dying) -----
-    if (enemies.length === 0 && pendingRespawns.length === 0 && !dying && player.hp > 0) {
+    if (!coop.active && enemies.length === 0 && pendingRespawns.length === 0 && !dying && player.hp > 0) {
         finalizeRun(true, now);
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,0.5)';
@@ -2844,7 +3205,1083 @@ function loop(timestamp) {
         ctx.restore();
     }
 
+    // ----- Co-op overlays -----
+    if (coop.active) {
+        if (coop.phase === 'won') {
+            drawCoopResult(true);
+        } else if (coop.phase === 'dead' && !dying) {
+            drawCoopResult(false);
+        }
+        if (coop.role === 'guest' && coop.pausedByHost) {
+            drawCenterNote('HOST PAUSED', '#ffd24a');
+        } else if (player.hp <= 0 && coop.phase !== 'won' && coop.phase !== 'dead') {
+            drawCenterNote((player.id === 'p1' ? 'P1' : 'P2') + ' DOWN · SPECTATING', '#ff6060');
+        }
+    }
+
     animFrameId = requestAnimationFrame(loop);
+}
+
+// ----- Co-op networking (Trystero, no backend) -----
+const TRYSTERO_CDN = 'https://esm.run/trystero@0.27.0';
+let trysteroPromise = null;
+
+function loadTrystero() {
+    if (!trysteroPromise) {
+        trysteroPromise = import(TRYSTERO_CDN).catch(err => {
+            trysteroPromise = null;
+            throw err;
+        });
+    }
+    return trysteroPromise;
+}
+
+function makeRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(4);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+        crypto.getRandomValues(bytes);
+    } else {
+        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    let code = '';
+    for (let i = 0; i < bytes.length; i++) code += chars[bytes[i] % chars.length];
+    return code;
+}
+
+function normalizeRoomCode(value) {
+    return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+}
+
+function isValidRoomCode(value) {
+    return /^[A-Z0-9]{4}$/.test(normalizeRoomCode(value));
+}
+
+function roomFromHash() {
+    const match = String(location.hash || '').match(/^#([A-Za-z0-9]{4})$/);
+    return match ? match[1].toUpperCase() : '';
+}
+
+function setRoomHash(code) {
+    try {
+        history.replaceState(null, '', location.pathname + location.search + '#' + code);
+    } catch (e) {
+        location.hash = code;
+    }
+}
+
+function clearRoomHash() {
+    try {
+        history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) {}
+}
+
+function colorKeyForHex(hex) {
+    const target = String(hex || '').toLowerCase();
+    for (const key in COOP_COLORS) {
+        if (COOP_COLORS[key].hex.toLowerCase() === target) return key;
+    }
+    return '';
+}
+
+function colorNameForHex(hex) {
+    const key = colorKeyForHex(hex);
+    return key ? COOP_COLORS[key].name : 'CUSTOM';
+}
+
+function validGuestColor(hex) {
+    return !!colorKeyForHex(hex);
+}
+
+function buildSnapshot(paused) {
+    const n = value => Math.round((Number(value) || 0) * 10) / 10;
+    return {
+        v: 1,
+        map: currentMapIdx,
+        diff: difficulty,
+        mode: gameMode,
+        ff: coop.friendlyFire ? 1 : 0,
+        paused: paused ? 1 : 0,
+        p: players.map(p => ({
+            id: p.id, x: n(p.x), y: n(p.y), hp: n(p.hp), mhp: p.maxHp,
+            a: n(p.ammo), c: p.color, vx: n(p.vx), vy: n(p.vy),
+            ax: n(p.aimX), ay: n(p.aimY), f: p.firing ? 1 : 0
+        })),
+        e: enemies.map(e => ({
+            id: e.id, x: n(e.x), y: n(e.y), hp: n(e.hp), mhp: e.maxHp, r: e.r,
+            role: e.role || '', label: e.roleLabel || '', color: e.roleColor || '#ff0000',
+            armor: e.armor || 0, sight: e.hasSight ? 1 : 0,
+            conf: n(e.confidence || 0), bcast: e.broadcastTimer > 0 ? 1 : 0
+        })),
+        b: bullets.map(b => ({
+            i: b.id == null ? -1 : b.id, x: n(b.x), y: n(b.y),
+            o: b.owner === 'player' ? 'p' : 'e', pid: b.playerId || '',
+            role: b.role || '', color: b.color || ''
+        })),
+        s: smokeClouds.map(s => ({x: n(s.x), y: n(s.y), t: n(s.t), l: s.life, seed: s.seed})),
+        sc: score ? score.total : 0,
+        best: bestScore,
+        combo: combo,
+        reserve: reserveLeft,
+        pending: pendingRespawns.length,
+        aw: score ? score.awards.slice(-3).map(a => [a.label, a.points]) : [],
+        phase: coop.phase,
+        dying: dying ? 1 : 0,
+        dyingTimer: n(dyingTimer),
+        death: n(deathProgress),
+        ann: toast ? toast.text : '',
+        annColor: toast ? toast.color : ''
+    };
+}
+
+function applyGuestSnapshot(data) {
+    if (!coop.active || coop.role !== 'guest' || !data || !Array.isArray(data.p)) return;
+    const oldFF = coop.friendlyFire;
+    const oldPhase = coop.phase;
+    const oldColor = coop.guestColor;
+
+    coop.lastSnapshotAt = performance.now();
+    coop.friendlyFire = !!data.ff;
+    coop.phase = data.phase || 'playing';
+    coop.pausedByHost = !!data.paused;
+
+    if (Number.isInteger(data.map) && MAPS[data.map] && currentMapIdx !== data.map) {
+        currentMapIdx = data.map;
+        walls = MAPS[currentMapIdx].walls;
+        document.getElementById('map-name').innerText = MAPS[currentMapIdx].name;
+    }
+    if (data.diff && DIFFICULTIES[data.diff]) difficulty = data.diff;
+    if (data.mode === 'classic' || data.mode === 'strike') gameMode = data.mode;
+    document.getElementById('doctrine-val').innerText =
+        ' · ' + DIFFICULTIES[difficulty].label + ' · ' +
+        (gameMode === 'strike' ? 'STRIKE TEAM' : 'CLASSIC');
+
+    if (!coop.render) coop.render = {players: new Map(), enemies: [], bullets: []};
+    const render = coop.render;
+    const incomingPlayers = data.p;
+    incomingPlayers.forEach(sp => {
+        let p = render.players.get(sp.id);
+        if (!p) {
+            p = {id: sp.id, x: sp.x, y: sp.y, tx: sp.x, ty: sp.y};
+            render.players.set(sp.id, p);
+        }
+        if (typeof p.hp === 'number' && sp.hp < p.hp) addHitFlash(sp.x, sp.y, true);
+        p.tx = sp.x;
+        p.ty = sp.y;
+        p.hp = sp.hp;
+        p.maxHp = sp.mhp;
+        p.ammo = sp.a;
+        p.color = sp.c;
+        p.vx = sp.vx;
+        p.vy = sp.vy;
+        p.aimX = sp.ax;
+        p.aimY = sp.ay;
+        p.firing = !!sp.f;
+    });
+    players = Array.from(render.players.values());
+    players.sort((a, b) => (a.id === 'p1' ? 0 : 1) - (b.id === 'p1' ? 0 : 1));
+    player = players.find(p => p.id === 'p2') || players[0];
+
+    const oldEnemies = render.enemies || [];
+    const oldEnemyById = new Map();
+    oldEnemies.forEach((e, i) => {
+        oldEnemyById.set(e.id != null ? e.id : 'i' + i, e);
+    });
+    render.enemies = (data.e || []).map((se, i) => {
+        const key = se.id != null ? se.id : 'i' + i;
+        let e = oldEnemyById.get(key);
+        if (!e) e = {x: se.x, y: se.y, tx: se.x, ty: se.y};
+        if (se.id != null) e.id = se.id;
+        e.tx = se.x;
+        e.ty = se.y;
+        e.hp = se.hp;
+        e.maxHp = se.mhp;
+        e.r = se.r || 12;
+        e.role = se.role || null;
+        e.roleLabel = se.label || '';
+        e.roleColor = se.color || '#ff0000';
+        e.armor = se.armor || 0;
+        e.hasSight = !!se.sight;
+        e.confidence = se.conf || 0;
+        e.broadcastTimer = se.bcast ? 1 : 0;
+        e.deathAlertTimer = 0;
+        return e;
+    });
+    enemies = render.enemies;
+
+    const oldBullets = new Map((render.bullets || []).map(b => [b.id, b]));
+    render.bullets = (data.b || []).map(sb => {
+        let b = oldBullets.get(sb.i);
+        if (!b) b = {id: sb.i, x: sb.x, y: sb.y, tx: sb.x, ty: sb.y,
+            prevX: sb.x, prevY: sb.y};
+        b.tx = sb.x;
+        b.ty = sb.y;
+        b.owner = sb.o === 'p' ? 'player' : 'enemy';
+        b.playerId = sb.pid || null;
+        b.role = sb.role || null;
+        b.color = sb.color || null;
+        return b;
+    });
+    bullets = render.bullets;
+
+    render.smoke = (data.s || []).map(s => ({x: s.x, y: s.y, t: s.t, life: s.l, seed: s.seed}));
+    smokeClouds = render.smoke;
+
+    score = {total: data.sc || 0, awards: (data.aw || []).map(a => ({label: a[0], points: a[1]})), finalized: false};
+    bestScore = data.best || 0;
+    combo = data.combo || 0;
+    reserveLeft = data.reserve || 0;
+    pendingRespawns = data.pending > 0 ? new Array(data.pending).fill(null) : [];
+    dying = !!data.dying;
+    dyingTimer = Number.isFinite(data.dyingTimer) ? data.dyingTimer : (dying ? DYING_DURATION : 0);
+    deathProgress = data.death || 0;
+    deathInitiated = data.phase === 'dead';
+
+    const p2 = players.find(p => p.id === 'p2');
+    if (p2 && p2.color) {
+        coop.guestColor = p2.color;
+        const key = colorKeyForHex(p2.color);
+        if (key) coop.guestColorKey = key;
+    }
+
+    if (data.ann && (!toast || toast.text !== data.ann)) {
+        toast = {text: data.ann, color: data.annColor || '#ff6060', t: 2.2, life: 2.2};
+    }
+    if (oldFF !== coop.friendlyFire || oldPhase !== coop.phase || oldColor !== coop.guestColor) {
+        updateCoopUI();
+    }
+    updateCoopHud();
+}
+
+function updateGuestInterpolation(dt) {
+    if (!coop.active || coop.role !== 'guest' || !coop.render) return;
+    const lerp = (obj, factor) => {
+        if (!obj || !Number.isFinite(obj.tx) || !Number.isFinite(obj.ty)) return;
+        const dx = obj.tx - obj.x;
+        const dy = obj.ty - obj.y;
+        if (Math.abs(dx) > 160 || Math.abs(dy) > 160) {
+            obj.x = obj.tx;
+            obj.y = obj.ty;
+        } else {
+            obj.x += dx * factor;
+            obj.y += dy * factor;
+        }
+    };
+    const factor = 1 - Math.exp(-18 * dt);
+    coop.render.players.forEach(p => lerp(p, factor));
+    coop.render.enemies.forEach(e => lerp(e, factor));
+    const bulletFactor = 1 - Math.exp(-30 * dt);
+    coop.render.bullets.forEach(b => {
+        b.prevX = b.x;
+        b.prevY = b.y;
+        lerp(b, bulletFactor);
+    });
+    if (players[1]) player = players[1];
+}
+
+function sendHostSnapshot(paused) {
+    if (!coop.actions || !coop.connected || coop.role !== 'host') return;
+    try {
+        const result = coop.actions.snapshot.send(buildSnapshot(!!paused));
+        if (result && result.catch) result.catch(() => {});
+    } catch (e) {}
+}
+
+function sendGuestInput(input) {
+    if (!coop.actions || !coop.connected || coop.role !== 'guest') return;
+    try {
+        const safe = sanitizeGuestInput(input);
+        const result = coop.actions.input.send(safe);
+        if (result && result.catch) result.catch(() => {});
+    } catch (e) {}
+}
+
+function sendHello() {
+    if (!coop.actions || !coop.connected || coop.role !== 'guest') return;
+    try {
+        const result = coop.actions.hello.send({
+            v: 1, color: coop.guestColor, name: 'P2'
+        });
+        if (result && result.catch) result.catch(() => {});
+    } catch (e) {}
+}
+
+function clearCoopTimer(name) {
+    if (coop.timers && coop.timers[name] != null) {
+        clearTimeout(coop.timers[name]);
+        coop.timers[name] = null;
+    }
+}
+
+function setCoopTimer(name, ms, fn) {
+    clearCoopTimer(name);
+    if (!coop.timers) coop.timers = {};
+    coop.timers[name] = setTimeout(() => {
+        if (coop.timers) coop.timers[name] = null;
+        fn();
+    }, ms);
+}
+
+function clearCoopTimers() {
+    if (!coop.timers) return;
+    Object.keys(coop.timers).forEach(clearCoopTimer);
+}
+
+function abortCoopConnection(title, text) {
+    const wasHost = coop.role === 'host';
+    endCoopNetwork();
+    coop.lastError = text;
+    coop.noticeOpen = false;
+    showCoopNotice(wasHost ? 'guest-left' : 'host-left', title, text);
+    updateCoopUI();
+}
+
+function updateCoopNet(realDt, now) {
+    if (!coop.active) return;
+    if (coop.role === 'guest') {
+        if (coop.connected && !coop.noticeOpen &&
+            performance.now() - coop.lastSnapshotAt > 8000) {
+            coop.connected = false;
+            showCoopNotice('host-left', 'HOST LEFT',
+                'The host stopped sending the game. The session has ended.');
+        }
+    } else if (coop.role === 'host') {
+        if (coop.connected && !coop.noticeOpen &&
+            performance.now() - coop.lastGuestInputAt > 15000) {
+            coop.connected = false;
+            showCoopNotice('guest-left', 'PLAYER 2 LEFT',
+                'Player 2 stopped responding. Continue solo or exit to the menu.');
+        }
+    }
+}
+
+function updateCoopHud() {
+    const hud = document.getElementById('coopHud');
+    if (!hud) return;
+    if (!coop.active) {
+        hud.style.display = 'none';
+        return;
+    }
+    hud.style.display = 'block';
+    const p1 = players.find(p => p.id === 'p1');
+    const p2 = players.find(p => p.id === 'p2');
+    const p1El = document.getElementById('coopHudP1');
+    const p2El = document.getElementById('coopHudP2');
+    const ffEl = document.getElementById('coopHudFF');
+    if (p1El) p1El.textContent = 'P1 WHITE ' + (p1 ? Math.max(0, Math.ceil(p1.hp / p1.maxHp * 100)) : 0);
+    if (p2El) {
+        p2El.textContent = 'P2 ' + colorNameForHex(p2 ? p2.color : coop.guestColor) + ' ' +
+            (p2 ? Math.max(0, Math.ceil(p2.hp / p2.maxHp * 100)) : 0);
+        p2El.style.color = p2 ? p2.color : coop.guestColor;
+    }
+    if (ffEl) {
+        ffEl.textContent = 'FF: ' + (coop.friendlyFire ? 'ON' : 'OFF');
+        ffEl.className = coop.friendlyFire ? 'ff-on' : 'ff-off';
+    }
+}
+
+function drawCenterNote(text, color) {
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = color || '#ff6060';
+    ctx.font = 'bold 13px Courier New';
+    ctx.textAlign = 'center';
+    ctx.fillText(text, canvas.width / 2, 64);
+    ctx.restore();
+    ctx.textAlign = 'left';
+}
+
+function drawCoopResult(win) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.68)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = win ? '#ffffff' : '#ff0000';
+    ctx.font = 'bold 34px Courier New';
+    ctx.fillText(win ? 'CO-OP COMPLETE' : 'TEAM K.I.A.', canvas.width / 2, canvas.height / 2 - 56);
+    ctx.fillStyle = '#ffd24a';
+    ctx.font = 'bold 19px Courier New';
+    ctx.fillText('SCORE ' + fmtScore(score ? score.total : 0) +
+        '   ·   BEST ' + fmtScore(bestScore), canvas.width / 2, canvas.height / 2 - 18);
+    if (win) {
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px Courier New';
+        ctx.fillText('RANK ' + rankFor(score ? score.total : 0), canvas.width / 2, canvas.height / 2 + 8);
+    }
+    ctx.fillStyle = '#ff8080';
+    ctx.font = '11px Courier New';
+    ctx.fillText(awardLine() || 'NO AWARDS', canvas.width / 2, canvas.height / 2 + 30);
+    ctx.fillStyle = '#ff5050';
+    ctx.font = '13px Courier New';
+    ctx.fillText(coop.role === 'host' ? 'PRESS R TO REDEPLOY' :
+        'WAITING FOR HOST TO RESET · M FOR MENU', canvas.width / 2, canvas.height / 2 + 60);
+    ctx.restore();
+    ctx.textAlign = 'left';
+}
+
+// ----- Room lifecycle -----
+function setupCoopActions(room) {
+    const actions = {
+        input: room.makeAction('rre-input'),
+        snapshot: room.makeAction('rre-snapshot'),
+        hello: room.makeAction('rre-hello'),
+        start: room.makeAction('rre-start'),
+        ack: room.makeAction('rre-ack'),
+        settings: room.makeAction('rre-settings'),
+        bye: room.makeAction('rre-bye')
+    };
+    coop.actions = actions;
+    const unsubs = [];
+    const add = unsub => { if (typeof unsub === 'function') unsubs.push(unsub); };
+
+    add(actions.hello.onMessage((data, context) => {
+        if (coop.role !== 'host') return;
+        if (coop.peerId && context && context.peerId && context.peerId !== coop.peerId) return;
+        const color = data && validGuestColor(data.color) ? data.color : coop.guestColor;
+        coop.guestColor = color;
+        const key = colorKeyForHex(color);
+        if (key) coop.guestColorKey = key;
+        clearCoopTimer('hello');
+        if (coop.active) {
+            const p2 = players.find(p => p.id === 'p2');
+            if (p2) p2.color = color;
+            if (coop.actions && coop.actions.settings) {
+                try { coop.actions.settings.send({ff: coop.friendlyFire, color}); } catch (e) {}
+            }
+            updateCoopUI();
+        } else {
+            startCoopHost(context && context.peerId);
+        }
+    }));
+
+    add(actions.input.onMessage((data, context) => {
+        if (coop.role !== 'host') return;
+        if (coop.peerId && context && context.peerId && context.peerId !== coop.peerId) return;
+        coop.lastGuestInputAt = performance.now();
+        coop.guestInput = sanitizeGuestInput(data);
+    }));
+
+    add(actions.snapshot.onMessage((data, context) => {
+        if (coop.role !== 'guest') return;
+        if (coop.peerId && context && context.peerId && context.peerId !== coop.peerId) return;
+        if (context && context.peerId) coop.peerId = context.peerId;
+        coop.connected = true;
+        applyGuestSnapshot(data);
+    }));
+
+    add(actions.start.onMessage((data, context) => {
+        if (coop.role !== 'guest' || coop.active) return;
+        if (context && context.peerId) coop.peerId = context.peerId;
+        coop.connected = true;
+        clearCoopTimer('start');
+        clearCoopTimer('join');
+        startCoopGuest(data || {});
+    }));
+
+    add(actions.ack.onMessage((data, context) => {
+        if (coop.role !== 'host') return;
+        if (coop.peerId && context && context.peerId && context.peerId !== coop.peerId) return;
+        coop.guestReady = true;
+        clearCoopTimer('ack');
+    }));
+
+    add(actions.settings.onMessage((data, context) => {
+        if (coop.role !== 'guest') return;
+        if (coop.peerId && context && context.peerId && context.peerId !== coop.peerId) return;
+        if (data && typeof data.ff !== 'undefined') coop.friendlyFire = !!data.ff;
+        if (data && validGuestColor(data.color)) {
+            coop.guestColor = data.color;
+            coop.guestColorKey = colorKeyForHex(data.color);
+            const p2 = players.find(p => p.id === 'p2');
+            if (p2) p2.color = data.color;
+        }
+        updateCoopUI();
+        updateCoopHud();
+    }));
+
+    add(actions.bye.onMessage((data, context) => {
+        handleRemoteBye(data, context);
+    }));
+    coop.unsubs = unsubs;
+}
+
+function handlePeerJoin(context) {
+    const peerId = context && context.peerId;
+    if (!peerId) return;
+    if (coop.peerId && coop.peerId !== peerId) return;
+    coop.peerId = peerId;
+    coop.connected = true;
+    coop.waiting = false;
+    if (coop.role === 'guest') {
+        clearCoopTimer('join');
+        if (!coop.active) {
+            setCoopTimer('start', 10000, () => {
+                if (coop.role === 'guest' && !coop.active && coop.room && !coop.noticeOpen) {
+                    abortCoopConnection('HOST DID NOT START',
+                        'The connection opened but the host did not start the game. Return to the menu and try again.');
+                }
+            });
+        }
+        sendHello();
+    } else if (coop.role === 'host' && !coop.active) {
+        setCoopTimer('hello', 10000, () => {
+            if (coop.role === 'host' && !coop.active && coop.room && !coop.noticeOpen) {
+                abortCoopConnection('CONNECTION FAILED',
+                    'Player 2 connected but did not answer. Start a new room and send the invite again.');
+            }
+        });
+    }
+    updateCoopUI();
+}
+
+function handlePeerLeave(context) {
+    const peerId = context && context.peerId;
+    if (coop.peerId && peerId && peerId !== coop.peerId) return;
+    clearCoopTimer('hello');
+    clearCoopTimer('start');
+    clearCoopTimer('ack');
+    clearCoopTimer('join');
+    coop.connected = false;
+    coop.guestInput = {x: 0, y: 0, fx: 0, fy: 0};
+    if (coop.active) {
+        if (coop.role === 'host') {
+            showCoopNotice('guest-left', 'PLAYER 2 LEFT',
+                'The guest disconnected. Continue solo or exit to the menu.');
+        } else {
+            showCoopNotice('host-left', 'HOST LEFT',
+                'The host closed the session. The co-op run has ended.');
+        }
+    } else if (coop.role === 'host') {
+        coop.peerId = null;
+        coop.waiting = true;
+        updateCoopUI();
+    } else {
+        showCoopNotice('host-left', 'HOST LEFT',
+            'The host closed the session. You can return to the menu.');
+    }
+}
+
+function handleRemoteBye(data, context) {
+    clearCoopTimer('hello');
+    clearCoopTimer('start');
+    clearCoopTimer('ack');
+    clearCoopTimer('join');
+    if (coop.role === 'host') {
+        if (coop.active) {
+            showCoopNotice('guest-left', 'PLAYER 2 LEFT',
+                'The guest left the session. Continue solo or exit to the menu.');
+        } else {
+            coop.connected = false;
+            coop.peerId = null;
+            coop.waiting = true;
+            updateCoopUI();
+        }
+    } else if (coop.role === 'guest') {
+        coop.connected = false;
+        showCoopNotice('host-left', 'HOST LEFT',
+            'The host ended the session. You can return to the menu.');
+    }
+}
+
+async function openRoom(role, code) {
+    code = normalizeRoomCode(code);
+    if (!isValidRoomCode(code)) {
+        coop.lastError = 'ENTER A 4-CHARACTER ROOM CODE.';
+        updateCoopUI();
+        return;
+    }
+    if (coop.room || coop.waiting) return;
+
+    clearCoopTimers();
+    coop.lastError = '';
+    coop.guestReady = false;
+    coop.role = role;
+    coop.code = code;
+    coop.waiting = true;
+    coop.connected = false;
+    coop.peerId = null;
+    coop.starting = false;
+    coop.active = false;
+    coop.noticeOpen = false;
+    coop.guestInput = {x: 0, y: 0, fx: 0, fy: 0};
+    if (role === 'guest') coop.guestColor = COOP_COLORS[coop.guestColorKey].hex;
+    const token = (coop.connectToken || 0) + 1;
+    coop.connectToken = token;
+    setRoomHash(code);
+    updateCoopUI();
+    menuOverlay.classList.add('open');
+
+    try {
+        if (coop.leaving) {
+            try { await coop.leaving; } catch (e) {}
+            coop.leaving = null;
+        }
+        const {joinRoom} = await loadTrystero();
+        if (token !== coop.connectToken) return;
+        const room = joinRoom({appId: COOP_APP_ID, maxUsers: 2, identity: 'none'}, 'rre-' + code);
+        if (token !== coop.connectToken) {
+            try { await room.leave(); } catch (e) {}
+            return;
+        }
+        coop.room = room;
+        setupCoopActions(room);
+        coop.eventUnsubs = [];
+        const addEventUnsub = unsub => {
+            if (typeof unsub === 'function') coop.eventUnsubs.push(unsub);
+        };
+        if (typeof room.onPeerJoin === 'function') addEventUnsub(room.onPeerJoin(handlePeerJoin));
+        if (typeof room.onPeerLeave === 'function') addEventUnsub(room.onPeerLeave(handlePeerLeave));
+        if (typeof room.onError === 'function') {
+            addEventUnsub(room.onError(err => {
+                coop.lastError = 'CONNECTION ERROR: ' + String((err && (err.code || err.message)) || 'UNKNOWN');
+                updateCoopUI();
+            }));
+        }
+        await room.getSelf();
+        if (token !== coop.connectToken) {
+            try { await room.leave(); } catch (e) {}
+            return;
+        }
+        updateCoopUI();
+        if (role === 'guest' && !coop.connected) {
+            setCoopTimer('join', 15000, () => {
+                if (coop.role === 'guest' && coop.room && !coop.active && !coop.connected && !coop.noticeOpen) {
+                    abortCoopConnection('NO HOST FOUND', 'No host answered. Check the code and try again.');
+                }
+            });
+        }
+    } catch (err) {
+        if (token !== coop.connectToken) return;
+        clearCoopTimers();
+        coop.unsubs.forEach(unsub => { try { unsub(); } catch (e) {} });
+        coop.unsubs = [];
+        coop.eventUnsubs.forEach(unsub => { try { unsub(); } catch (e) {} });
+        coop.eventUnsubs = [];
+        console.warn('Co-op connection failed', err);
+        coop.lastError = 'COULD NOT CONNECT. CHECK YOUR CODE AND CONNECTION.';
+        const room = coop.room;
+        coop.room = null;
+        coop.actions = null;
+        if (room) { try { room.leave(); } catch (e) {} }
+        coop.waiting = false;
+        coop.connected = false;
+        coop.role = null;
+        coop.code = '';
+        clearRoomHash();
+        updateCoopUI();
+    }
+}
+
+function startCoopHost(targetPeerId) {
+    if (coop.role !== 'host' || coop.active || coop.starting) return;
+    coop.starting = true;
+    coop.guestReady = false;
+    clearCoopTimer('hello');
+    clearCoopTimer('ack');
+    if (targetPeerId) coop.peerId = targetPeerId;
+    coop.connected = true;
+    coop.waiting = false;
+    coop.active = true;
+    coop.phase = 'playing';
+    coop.friendlyFire = !!coop.friendlyFire;
+
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    menuOverlay.classList.remove('open');
+    initGame();
+    gameActive = true;
+    lastTimestamp = performance.now();
+    animFrameId = requestAnimationFrame(loop);
+
+    const startData = {
+        v: 1, map: currentMapIdx, diff: difficulty, mode: gameMode,
+        ff: coop.friendlyFire ? 1 : 0, color: coop.guestColor, code: coop.code
+    };
+    try {
+        if (coop.actions) {
+            const result = coop.actions.start.send(startData, {target: coop.peerId});
+            if (result && result.catch) result.catch(() => {
+                coop.lastError = 'START MESSAGE FAILED. ASK PLAYER 2 TO REJOIN.';
+                updateCoopUI();
+            });
+        }
+    } catch (e) {}
+    setCoopTimer('ack', 6000, () => {
+        if (coop.role !== 'host' || !coop.active || coop.guestReady) return;
+        clearCoopTimer('ack');
+        coop.connected = false;
+        coop.guestInput = {x: 0, y: 0, fx: 0, fy: 0};
+        showCoopNotice('guest-left', 'PLAYER 2 DID NOT START',
+            'The start message was not confirmed. Continue solo or exit to the menu.');
+        updateCoopUI();
+    });
+    coop.starting = false;
+    updateCoopUI();
+}
+
+function startCoopGuest(data) {
+    if (coop.role !== 'guest' || coop.active) return;
+    clearCoopTimer('join');
+    clearCoopTimer('start');
+    coop.active = true;
+    coop.phase = 'playing';
+    coop.friendlyFire = !!data.ff;
+    if (validGuestColor(data.color)) {
+        coop.guestColor = data.color;
+        coop.guestColorKey = colorKeyForHex(data.color);
+    }
+    const mapIndex = Number.isInteger(data.map) && MAPS[data.map] ? data.map : 0;
+    mapMode = 'fixed';
+    currentMapIdx = mapIndex;
+    if (DIFFICULTIES[data.diff]) difficulty = data.diff;
+    if (data.mode === 'classic' || data.mode === 'strike') gameMode = data.mode;
+    if (data.code) coop.code = normalizeRoomCode(data.code);
+    directorOn = false;
+    coop.lastSnapshotAt = performance.now();
+    coop.pausedByHost = false;
+
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+    menuOverlay.classList.remove('open');
+    initGame({map: mapIndex});
+    gameActive = true;
+    lastTimestamp = performance.now();
+    animFrameId = requestAnimationFrame(loop);
+    if (coop.actions && coop.actions.ack && coop.peerId) {
+        try {
+            const result = coop.actions.ack.send({v: 1}, {target: coop.peerId});
+            if (result && result.catch) result.catch(() => {});
+        } catch (e) {}
+    }
+    updateCoopUI();
+}
+
+// ----- Co-op lobby UI -----
+function loadCoopColor() {
+    try {
+        const key = localStorage.getItem('rre_coop_color');
+        if (COOP_COLORS[key]) {
+            coop.guestColorKey = key;
+            coop.guestColor = COOP_COLORS[key].hex;
+        }
+    } catch (e) {}
+}
+
+function saveCoopColor() {
+    try { localStorage.setItem('rre_coop_color', coop.guestColorKey); } catch (e) {}
+}
+
+function syncCoopColorButtons() {
+    document.querySelectorAll('.colorBtn').forEach(btn => {
+        const key = btn.dataset.color;
+        const info = COOP_COLORS[key];
+        if (!info) return;
+        const active = key === coop.guestColorKey;
+        btn.classList.toggle('active', active);
+        btn.style.color = info.hex;
+        btn.style.borderColor = active ? '#ffffff' : 'rgba(255,255,255,0.18)';
+    });
+}
+
+function setGuestColor(key) {
+    if (!COOP_COLORS[key] || coop.role === 'host') return;
+    coop.guestColorKey = key;
+    coop.guestColor = COOP_COLORS[key].hex;
+    saveCoopColor();
+    syncCoopColorButtons();
+    updateCoopUI();
+    if (coop.connected && coop.role === 'guest') sendHello();
+}
+
+function updateCoopUI() {
+    const inRoom = !!coop.room;
+    const busy = inRoom || !!coop.waiting;
+    const home = document.getElementById('coopHome');
+    const lobby = document.getElementById('coopLobby');
+    if (home) home.style.display = inRoom ? 'none' : 'block';
+    if (lobby) lobby.style.display = inRoom ? 'flex' : 'none';
+
+    const codeEl = document.getElementById('coopCode');
+    if (codeEl) codeEl.textContent = coop.code || '----';
+
+    let status = '';
+    if (inRoom) {
+        if (coop.active) {
+            status = coop.role === 'host'
+                ? 'IN GAME · HOST · P2 ' + colorNameForHex(coop.guestColor)
+                : 'IN GAME · GUEST · YOU ARE P2 ' + colorNameForHex(coop.guestColor);
+        } else if (coop.role === 'host') {
+            status = coop.connected ? 'PLAYER 2 CONNECTED · STARTING' : 'WAITING FOR PLAYER 2';
+        } else {
+            status = coop.connected ? 'CONNECTED · WAITING FOR HOST' : 'CONNECTING TO HOST...';
+        }
+    }
+    if (status && coop.lastError) status = coop.lastError;
+    if (coop.lastError && !inRoom) status = coop.lastError;
+    const statusEl = document.getElementById('coopStatus');
+    if (statusEl) statusEl.textContent = status;
+    const homeStatus = document.getElementById('coopHomeStatus');
+    if (homeStatus) {
+        homeStatus.textContent = !inRoom && coop.lastError ? coop.lastError
+            : (coop.waiting && !inRoom ? 'CONNECTING...' : '');
+    }
+
+    const ff = document.getElementById('ffToggle');
+    if (ff) {
+        ff.disabled = coop.role !== 'host';
+        ff.textContent = 'FRIENDLY FIRE: ' + (coop.friendlyFire ? 'ON' : 'OFF') +
+            (coop.role === 'guest' ? ' · HOST SETS' : '');
+        ff.classList.toggle('on', coop.friendlyFire);
+    }
+
+    const roster = document.getElementById('coopRoster');
+    if (roster) {
+        const p1 = players.find(p => p.id === 'p1');
+        const p2 = players.find(p => p.id === 'p2');
+        const p2Name = colorNameForHex(p2 ? p2.color : coop.guestColor);
+        const p2Line = p2 ? 'P2 ' + p2Name + ' ' + Math.max(0, Math.ceil(p2.hp / p2.maxHp * 100)) + '%'
+            : (inRoom && coop.connected ? 'P2 ' + p2Name + ' READY' : 'P2 WAITING');
+        roster.textContent = 'P1 WHITE' + (p1 ? ' ' + Math.max(0, Math.ceil(p1.hp / p1.maxHp * 100)) + '%' : '') +
+            ' · ' + p2Line;
+    }
+
+    const colorRow = document.getElementById('coopColorRow');
+    if (colorRow) colorRow.style.display = coop.role === 'host' ? 'none' : 'flex';
+    const lobbyColorRow = document.getElementById('coopColorRowLobby');
+    if (lobbyColorRow) lobbyColorRow.style.display = coop.role === 'guest' ? 'flex' : 'none';
+    const hostBtn = document.getElementById('hostCoopBtn');
+    if (hostBtn) hostBtn.disabled = busy;
+    const joinBtn = document.getElementById('joinCoopBtn');
+    if (joinBtn) joinBtn.disabled = busy;
+    const copyBtn = document.getElementById('copyInviteBtn');
+    if (copyBtn) copyBtn.disabled = !coop.code;
+    document.querySelectorAll('.mapBtn, .diffBtn, .modeBtn').forEach(btn => {
+        btn.disabled = busy;
+    });
+    if (typeof directorToggle !== 'undefined' && directorToggle) directorToggle.disabled = busy;
+    syncCoopColorButtons();
+}
+
+function showCoopNotice(kind, title, text) {
+    if (coop.noticeOpen) return;
+    coop.noticeOpen = true;
+    const overlay = document.getElementById('coopNotice');
+    const titleEl = document.getElementById('coopNoticeTitle');
+    const textEl = document.getElementById('coopNoticeText');
+    const continueBtn = document.getElementById('coopContinueSolo');
+    const exitBtn = document.getElementById('coopExitMenu');
+    if (titleEl) titleEl.textContent = title;
+    if (textEl) textEl.textContent = text;
+    if (continueBtn) continueBtn.style.display =
+        (coop.role === 'host' && kind === 'guest-left') ? 'block' : 'none';
+    if (exitBtn) exitBtn.textContent = coop.role === 'guest' ? 'RETURN TO MENU' : 'EXIT TO MENU';
+    if (overlay) overlay.classList.add('open');
+}
+
+function endCoopNetwork() {
+    clearCoopTimers();
+    coop.guestReady = false;
+    coop.connectToken = (coop.connectToken || 0) + 1;
+    const reason = coop.role === 'host' ? 'host-left' : 'guest-left';
+    try {
+        if (coop.actions && coop.actions.bye && coop.connected) {
+            const result = coop.actions.bye.send({reason});
+            if (result && result.catch) result.catch(() => {});
+        }
+    } catch (e) {}
+    coop.unsubs.forEach(unsub => { try { unsub(); } catch (e) {} });
+    coop.unsubs = [];
+    coop.eventUnsubs.forEach(unsub => { try { unsub(); } catch (e) {} });
+    coop.eventUnsubs = [];
+    const room = coop.room;
+    coop.room = null;
+    coop.actions = null;
+    coop.connected = false;
+    coop.peerId = null;
+    coop.waiting = false;
+    coop.starting = false;
+    coop.code = '';
+    coop.lastError = '';
+    coop.guestInput = {x: 0, y: 0, fx: 0, fy: 0};
+    coop.active = false;
+    coop.role = null;
+    coop.phase = 'idle';
+    if (room) {
+        try {
+            const leaving = room.leave();
+            coop.leaving = leaving && leaving.catch ? leaving.catch(() => {}) : null;
+        } catch (e) {
+            coop.leaving = null;
+        }
+    }
+    clearRoomHash();
+    updateCoopUI();
+}
+
+function leaveLobby() {
+    const wasGuest = coop.role === 'guest';
+    endCoopNetwork();
+    coop.noticeOpen = false;
+    const overlay = document.getElementById('coopNotice');
+    if (overlay) overlay.classList.remove('open');
+    coop.active = false;
+    coop.role = null;
+    coop.phase = 'idle';
+    if (wasGuest && players.length === 0) initGame();
+    updateCoopUI();
+    updateCoopHud();
+    lastTimestamp = performance.now();
+}
+
+function continueSolo() {
+    if (coop.role !== 'host') {
+        exitCoopToMenu();
+        return;
+    }
+    endCoopNetwork();
+    coop.noticeOpen = false;
+    const overlay = document.getElementById('coopNotice');
+    if (overlay) overlay.classList.remove('open');
+    coop.active = false;
+    coop.role = null;
+    coop.phase = 'idle';
+    players = players.filter(p => p.id === 'p1');
+    player = players[0] || player;
+    updateCoopUI();
+    updateCoopHud();
+    lastTimestamp = performance.now();
+}
+
+function exitCoopToMenu() {
+    const wasGuest = coop.role === 'guest';
+    endCoopNetwork();
+    coop.noticeOpen = false;
+    const overlay = document.getElementById('coopNotice');
+    if (overlay) overlay.classList.remove('open');
+    coop.active = false;
+    coop.role = null;
+    coop.phase = 'idle';
+    if (wasGuest) {
+        players = [];
+        initGame();
+    } else {
+        players = players.filter(p => p.id === 'p1');
+        player = players[0] || player;
+    }
+    updateCoopUI();
+    updateCoopHud();
+    if (!menuOverlay.classList.contains('open')) openMenu();
+    lastTimestamp = performance.now();
+}
+
+function leaveCoop() {
+    if (coop.active) exitCoopToMenu();
+    else leaveLobby();
+}
+
+function toggleFriendlyFire() {
+    if (coop.role !== 'host') return;
+    coop.friendlyFire = !coop.friendlyFire;
+    updateCoopUI();
+    updateCoopHud();
+    if (coop.active && coop.actions && coop.connected) {
+        try {
+            const result = coop.actions.settings.send({ff: coop.friendlyFire, color: coop.guestColor});
+            if (result && result.catch) result.catch(() => {});
+        } catch (e) {}
+    }
+}
+
+function copyInviteLink() {
+    if (!coop.code) return;
+    const link = location.href.split('#')[0] + '#' + coop.code;
+    const done = () => {
+        const btn = document.getElementById('copyInviteBtn');
+        if (!btn) return;
+        btn.textContent = 'COPIED';
+        setTimeout(() => { btn.textContent = 'COPY INVITE LINK'; }, 1400);
+    };
+    const fallback = () => {
+        try {
+            const area = document.createElement('textarea');
+            area.value = link;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            document.body.removeChild(area);
+            done();
+        } catch (e) {
+            window.prompt('COPY INVITE LINK', link);
+        }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(done).catch(fallback);
+    } else {
+        fallback();
+    }
+}
+
+function hostLobby() {
+    if (coop.room || coop.waiting) return;
+    openRoom('host', makeRoomCode());
+}
+
+function joinLobbyFromInput() {
+    if (coop.room || coop.waiting) return;
+    const input = document.getElementById('coopCodeInput');
+    const code = normalizeRoomCode(input ? input.value : '');
+    if (!isValidRoomCode(code)) {
+        coop.lastError = 'ENTER A 4-CHARACTER ROOM CODE.';
+        updateCoopUI();
+        return;
+    }
+    openRoom('guest', code);
+}
+
+function autoJoinFromHash() {
+    if (coop.autoJoinTried || coop.room || coop.waiting) return;
+    const code = roomFromHash();
+    if (!code) return;
+    coop.autoJoinTried = true;
+    const input = document.getElementById('coopCodeInput');
+    if (input) input.value = code;
+    openMenu();
+    updateCoopUI();
+    openRoom('guest', code);
+}
+
+function initCoopUI() {
+    loadCoopColor();
+    syncCoopColorButtons();
+    const bind = (id, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('click', fn);
+    };
+    bind('hostCoopBtn', hostLobby);
+    bind('joinCoopBtn', joinLobbyFromInput);
+    bind('leaveCoopBtn', leaveCoop);
+    bind('ffToggle', toggleFriendlyFire);
+    bind('copyInviteBtn', copyInviteLink);
+    bind('coopContinueSolo', continueSolo);
+    bind('coopExitMenu', exitCoopToMenu);
+
+    const input = document.getElementById('coopCodeInput');
+    if (input) {
+        input.addEventListener('input', () => {
+            input.value = normalizeRoomCode(input.value);
+        });
+        input.addEventListener('keydown', event => {
+            event.stopPropagation();
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                joinLobbyFromInput();
+            }
+        });
+    }
+    document.querySelectorAll('.colorBtn').forEach(btn => {
+        btn.addEventListener('click', () => setGuestColor(btn.dataset.color));
+    });
+    updateCoopUI();
 }
 
 // ----- Touch-controls visibility (touch devices only) -----
@@ -2855,7 +4292,9 @@ if (hasTouch) document.body.classList.add('touch');
 
 initPathfinding();
 initGame();
+initCoopUI();
 animFrameId = requestAnimationFrame(loop);
+autoJoinFromHash();
 </script>
 </body>
 </html>

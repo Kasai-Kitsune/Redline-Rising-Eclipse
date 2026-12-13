@@ -1,6 +1,6 @@
 # Redline Rising: Eclipse
 
-HTML/JS top-down shooter. Can be run without dependencies. No image or audio assets; everything is drawn procedurally and synthesized at runtime. Open `Redline Rising Eclipse.html` in a browser and play.
+HTML/JS top-down shooter. Solo play needs no build step and no backend. Online two-player co-op uses Trystero from a public CDN and public WebRTC signaling. No image or audio assets; everything is drawn procedurally and synthesized at runtime. Open `Redline Rising Eclipse.html` in a browser and play.
 
 ## Controls
 
@@ -32,6 +32,20 @@ Doctrines:
 Scoring rewards kills, chains, range, close calls, and joke awards. The best score is saved in the browser.
 
 The menu pauses the game. The director is experimental and off by default.
+
+## Two-player online co-op
+
+Open the menu and choose `HOST CO-OP`. The game makes a four-character room code and puts it in the URL hash. Use `COPY INVITE LINK` and send it to the other player. The other player can open the link, or enter the code under `JOIN CO-OP`. The run starts when Player 2 joins.
+
+- Player 1 is white. Player 2 picks magenta, teal, or yellow.
+- Player 2 spawns near Player 1.
+- The host runs the enemies, bullets, collisions, spawning, and score. The guest sends input and draws the host's snapshots with light interpolation.
+- Inputs and snapshots go at about 30 times per second.
+- Friendly Fire is OFF by default. The host can change it in the lobby or the pause menu. Both players see the current state.
+- If the guest drops, the host can continue alone or exit to the menu.
+- If the host drops, the guest is returned to the menu.
+
+Co-op needs an internet connection for the Trystero CDN and the public signaling relays. Solo play still works without them. There is no backend and no build step.
 
 ## Maps
 
