@@ -33,7 +33,7 @@ Scoring rewards kills, chains, range, close calls, and joke awards. The best sco
 
 The menu pauses the game. The director is experimental and off by default.
 
-## Two-player online co-op
+## Two-player online co-op ⚠️**EXPERIMENTAL**⚠️
 
 Open the menu and choose `HOST CO-OP`. The game makes a four-character room code and puts it in the URL hash. Use `COPY INVITE LINK` and send it to the other player. The other player can open the link, or enter the code under `JOIN CO-OP`. The run starts when Player 2 joins.
 
