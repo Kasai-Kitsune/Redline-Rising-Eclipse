@@ -3303,7 +3303,7 @@ function buildSnapshot(paused) {
         ff: coop.friendlyFire ? 1 : 0,
         paused: paused ? 1 : 0,
         p: players.map(p => ({
-            id: p.id, x: n(p.x), y: n(p.y), hp: n(p.hp), mhp: p.maxHp,
+            id: p.id, x: n(p.x), y: n(p.y), r: p.r, hp: n(p.hp), mhp: p.maxHp,
             a: n(p.ammo), c: p.color, vx: n(p.vx), vy: n(p.vy),
             ax: n(p.aimX), ay: n(p.aimY), f: p.firing ? 1 : 0
         })),
@@ -3362,12 +3362,13 @@ function applyGuestSnapshot(data) {
     incomingPlayers.forEach(sp => {
         let p = render.players.get(sp.id);
         if (!p) {
-            p = {id: sp.id, x: sp.x, y: sp.y, tx: sp.x, ty: sp.y};
+            p = {id: sp.id, x: sp.x, y: sp.y, tx: sp.x, ty: sp.y, r: 12};
             render.players.set(sp.id, p);
         }
         if (typeof p.hp === 'number' && sp.hp < p.hp) addHitFlash(sp.x, sp.y, true);
         p.tx = sp.x;
         p.ty = sp.y;
+        p.r = Number.isFinite(sp.r) ? sp.r : 12;
         p.hp = sp.hp;
         p.maxHp = sp.mhp;
         p.ammo = sp.a;
